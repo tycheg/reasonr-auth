@@ -1,7 +1,7 @@
 # The module is checked with the released framework tools: reasonr (the
 # compiler) and reasonrd (the standard engine) from PATH; make tools installs
 # them into $(go env GOPATH)/bin.
-REASONR ?= v0.1.0
+REASONR ?= v0.2.0
 
 .PHONY: check tools
 
