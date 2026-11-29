@@ -20,7 +20,7 @@ actor User
   ## My account
   query(User) Me() Account
     let u = [me]
-    if u is none
+    if u == none
       notSynced()
       return
     return Account(name: u.name)

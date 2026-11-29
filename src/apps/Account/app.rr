@@ -1,6 +1,6 @@
 # auth/apps/Account/app.rr
 
-app(User) Account "Account"
-  language en
+@title("Account") @language(en)
+app(User) Account
   Menu
     MyAccount
