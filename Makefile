@@ -2,8 +2,8 @@
 # compiler) and reasonrd (the standard engine) from PATH; make tools installs
 # them into $(go env GOPATH)/bin.
 # reasonr from reasonr-compiler at COMPILER, reasonrd from reasonr-dist at REASONR.
-COMPILER ?= v0.2.0
-REASONR ?= v0.2.2
+COMPILER ?= v0.3.2
+REASONR ?= v0.3.0
 
 .PHONY: check tools
 
