@@ -1,0 +1,207 @@
+/* The sign-in portal: plain styles of its own, so it looks the same in
+   every catalog's build. */
+.rr-portal {
+  --rr-p-bg: #f6f7f9;
+  --rr-p-card: #ffffff;
+  --rr-p-text: #1b1f24;
+  --rr-p-muted: #5f6b7a;
+  --rr-p-line: #d9dee5;
+  --rr-p-accent: #2f6fde;
+  --rr-p-accent-text: #ffffff;
+  --rr-p-on: #e8f0fd;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 24px 16px;
+  background: var(--rr-p-bg);
+  color: var(--rr-p-text);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  .rr-portal {
+    --rr-p-bg: #14171b;
+    --rr-p-card: #1d2126;
+    --rr-p-text: #e6e9ed;
+    --rr-p-muted: #9aa5b1;
+    --rr-p-line: #333a43;
+    --rr-p-accent: #6b9cf0;
+    --rr-p-accent-text: #0e1116;
+    --rr-p-on: #22324d;
+  }
+}
+.rr-portal *,
+.rr-portal *::before,
+.rr-portal *::after {
+  box-sizing: inherit;
+}
+.rr-portal h1 {
+  margin: 0;
+  font-size: 22px;
+}
+.rr-portal h2 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rr-p-muted);
+}
+.rr-portal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  max-width: 1200px;
+  margin: 0 auto 20px;
+}
+.rr-portal-mode {
+  color: var(--rr-p-muted);
+}
+.rr-portal-tenant {
+  margin-left: auto;
+  color: var(--rr-p-muted);
+}
+.rr-portal select,
+.rr-portal-search {
+  font: inherit;
+  color: inherit;
+  background: var(--rr-p-card);
+  border: 1px solid var(--rr-p-line);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.rr-portal-search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.rr-portal-recent,
+.rr-portal-steps {
+  max-width: 1200px;
+  margin: 0 auto 20px;
+}
+.rr-portal-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.rr-portal-people {
+  grid-column: span 2;
+}
+@media (max-width: 520px) {
+  .rr-portal-people {
+    grid-column: auto;
+  }
+}
+.rr-portal-step {
+  background: var(--rr-p-card);
+  border: 1px solid var(--rr-p-line);
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+}
+.rr-portal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rr-portal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rr-portal button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.rr-portal-choice,
+.rr-portal-pick,
+.rr-portal-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.rr-portal-chip {
+  width: auto;
+  background: var(--rr-p-card);
+  border-color: var(--rr-p-line);
+}
+.rr-portal-choice:hover,
+.rr-portal-pick:hover,
+.rr-portal-chip:hover {
+  border-color: var(--rr-p-line);
+}
+.rr-portal-on {
+  background: var(--rr-p-on);
+  border-color: var(--rr-p-accent);
+}
+.rr-portal-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rr-portal-note {
+  color: var(--rr-p-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.rr-portal-person {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--rr-p-line);
+}
+.rr-portal-person:last-child {
+  border-bottom: 0;
+}
+.rr-portal-new {
+  margin-bottom: 4px;
+  border: 1px dashed var(--rr-p-line);
+  border-radius: 6px;
+}
+.rr-portal-state {
+  color: var(--rr-p-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.rr-portal-tab {
+  flex: none;
+  padding: 4px 8px;
+  background: transparent;
+  border: 1px solid var(--rr-p-line);
+  border-radius: 6px;
+}
+.rr-portal-signin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rr-portal-primary,
+.rr-portal-secondary {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--rr-p-accent);
+}
+.rr-portal-primary {
+  background: var(--rr-p-accent);
+  color: var(--rr-p-accent-text) !important;
+}
+.rr-portal-secondary {
+  background: transparent;
+  margin-top: 8px;
+}
+.rr-portal-signin .rr-portal-secondary {
+  margin-top: 0;
+}
+.rr-portal-problem {
+  color: #c0392b;
+}
+.rr-portal-empty {
+  color: var(--rr-p-muted);
+}
