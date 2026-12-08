@@ -205,3 +205,10 @@
 .rr-portal-empty {
   color: var(--rr-p-muted);
 }
+.rr-portal-account {
+  margin-top: 0;
+}
+.rr-portal-account:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

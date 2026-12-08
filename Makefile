@@ -5,12 +5,20 @@
 COMPILER ?= v0.7.1
 REASONR ?= v0.7.1
 
-.PHONY: check tools web publish
+.PHONY: check tools web go publish
 
-check: web
+check: web go
 	reasonr fmt --check src
 	reasonr check
 	reasonrd test src
+
+# The Keycloak realm from the model, the Admin API and reasonr-auth: the
+# tests against a real Keycloak run when REASONR_KEYCLOAK names one
+# (docker compose -f env/compose.yaml up -d; REASONR_KEYCLOAK=http://localhost:8180).
+go:
+	gofmt -l . | (! grep .)
+	go vet ./...
+	go test ./...
 
 # The sign-in portal (web/, npm @tycheg/reasonr-auth-web): types and tests.
 web:

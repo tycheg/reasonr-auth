@@ -20,5 +20,11 @@ jobs:
           node-version: "26.13.1"
       - name: reasonr and reasonrd
         run: make tools && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: format, check, acceptance tests
+      - name: Keycloak (env/compose.yaml)
+        run: |
+          docker compose -f env/compose.yaml up -d
+          for i in $(seq 1 90); do curl -sf http://localhost:8180/realms/master >/dev/null && break; sleep 2; done
+      - name: format, check, acceptance tests, the realm against Keycloak
         run: make check
+        env:
+          REASONR_KEYCLOAK: http://localhost:8180

@@ -162,6 +162,16 @@ describe("Portal", () => {
     }
   });
 
+  it("signs in with an account at the identity provider, once an app is chosen", async () => {
+    const onAccount = vi.fn<(app: string) => void>();
+    render(<Portal onSignIn={() => {}} onAccount={onAccount} />);
+    const button = (await found("portal:account")) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(await screen.findByText("Fareline"));
+    fireEvent.click(button);
+    expect(onAccount).toHaveBeenCalledWith("Rider");
+  });
+
   it("starts in the tenant given", async () => {
     render(<Portal tenant="demo" onSignIn={() => {}} />);
     await screen.findByText("Fareline");

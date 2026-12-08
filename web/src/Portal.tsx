@@ -32,6 +32,11 @@ export interface PortalProps {
   /** The tenant to start in: a demo tenant on a production server. */
   tenant?: string;
   onSignIn(choice: PortalChoice): void;
+  /**
+   * Sign in to the app chosen with one's own account at the identity
+   * provider (the engine keeps sessions); none — not offered.
+   */
+  onAccount?(app: string): void;
 }
 
 /** A role step value: a static role is added, a configurable one filters. */
@@ -40,7 +45,7 @@ type RolePick = { kind: "static"; name: string } | { kind: "data"; id: string; n
 const roleOnly = "@role";
 const recentKey = "reasonr.portal.recent";
 
-export function Portal({ base = "", app: preset, authorization, tenant: start, onSignIn }: PortalProps) {
+export function Portal({ base = "", app: preset, authorization, tenant: start, onSignIn, onAccount }: PortalProps) {
   const api = useMemo(() => new PortalApi(base, authorization), [base, authorization]);
   const [tenant, setTenant] = useState<string | undefined>(start);
   const [page, setPage] = useState<PortalPage | null>(null);
@@ -89,6 +94,12 @@ export function Portal({ base = "", app: preset, authorization, tenant: start, o
       <header className="rr-portal-head">
         <h1>Sign in</h1>
         <span className="rr-portal-mode">{page.mode === "test" ? "test sign-in" : "acting as someone"}</span>
+        {onAccount && (
+          <button type="button" className="rr-portal-secondary rr-portal-account" data-rr="portal:account" disabled={!appName}
+            title={appName ? undefined : "Choose an app first"} onClick={() => appName && onAccount(appName)}>
+            Sign in with an account
+          </button>
+        )}
         {page.tenants && page.tenants.length > 1 && (
           <label className="rr-portal-tenant">
             Tenant{" "}

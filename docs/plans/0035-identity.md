@@ -39,13 +39,15 @@ The rules:
 
 ```
 reasonr-auth/
-  src/           ReasonR: context Auth: actor User and its profile, the external system Identity, the Account app
-  engine/        Go, an engine plugin (plan 0022): auth type keycloak, back-channel logout
-  integration/   Go, a package for the integration service: Identity over Keycloak's Admin API, event polling
-  web/           npm @tycheg/reasonr-auth-web: the portal, sign-in and account pieces for catalogs
-  keycloak/      the realm template generator, the environment: compose and Kubernetes manifests
-  cmd/reasonr-auth   the CLI: realm, realm --check, seed, dev
+  src/               ReasonR: context Auth: actor User and its profile, the external system Identity, the Account app
+  keycloak/          Go: the realm of a tenant from the model, the Admin API, the demo users
+  integration/       Go, a package for the integration service: Identity over Keycloak's Admin API, event polling
+  web/               npm @tycheg/reasonr-auth-web: the portal
+  env/               the environment: compose for development, Kubernetes manifests
+  cmd/reasonr-auth   the CLI: realm, realm --check, apply, seed
 ```
+
+The engine needs no plugin (D8): its `oidc` authentication and its session are plain OpenID Connect.
 
 The project adds `requires: github.com/tycheg/reasonr-auth` and one ACL line per context (`actor Rider = Auth.User`), and keeps declaring its roles and apps. With that, sign-in, registration, invitations, sign-out, deletion, roles and the portal all work.
 
@@ -127,12 +129,13 @@ The portal shows these first, as **Suggested**. "How to sign in and what to chec
 
 ### 4.2. The engine
 
-`auth: { type: keycloak, issuer: …, client: … }`:
-- discovery of the JWKS and the issuer;
-- the audience check;
-- the `roles` and tenant claims.
+`auth: { type: oidc, issuer: https://sso/realms/{tenant}, actor: { type: Auth.User } }`:
+- the token's issuer names the tenant (a realm per tenant);
+- the keys and endpoints come from the issuer's discovery;
+- the audience check, if set;
+- the `roles` claim (the realm's mapper makes it flat).
 
-Underneath, it is the generic `jwt`. Also: the back-channel logout endpoint. Keycloak names the session (`sid`), and the engine closes that session and its WebSockets.
+It is generic OpenID Connect: nothing in the engine knows Keycloak. Also: the back-channel logout endpoint. Keycloak names the session (`sid`), and the engine stops serving it.
 
 ### 4.3. The browser session (D2)
 
@@ -303,7 +306,7 @@ The project's model does not change. A project with any OIDC provider and no mod
 | D9 | Tenants | **Decided:** a realm per tenant (§4.7); the same phone in two tenants is two customers | — |
 | D6 | Events from Keycloak | Polling the events API | An event-listener SPI that pushes |
 | D7 | The actor's label in the portal | **Decided:** by convention, like the automatic UI's label: the first string field; the second one is the detail that tells apart people with one name | `@label` on a field, if a model needs another one |
-| D8 | Keycloak specifics in the engine | Generic OIDC in the engine, Keycloak in the module's plugin | All of it built into the engine |
+| D8 | Keycloak specifics in the engine | **Decided:** none. The engine speaks plain OpenID Connect (`auth: oidc`, the session); Keycloak lives in the module's realm generator and integration; no engine plugin | — |
 
 ## 8. Stages
 

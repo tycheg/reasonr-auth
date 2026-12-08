@@ -1,0 +1,25 @@
+# Keycloak for development and the module's end-to-end tests (plan 0035,
+# §4.10): an environment is services by URL, and nothing in reasonrd or the
+# tests starts containers. Keycloak's own dev mode keeps its data in the
+# container; the realm comes from the model:
+#
+#   docker compose -f env/compose.yaml up -d
+#   KEYCLOAK_ADMIN_PASSWORD=admin reasonr-auth apply --keycloak http://localhost:8180 \
+#     --engine http://localhost:8080 --internal http://host.docker.internal:8080 src
+#
+# Keycloak reaches the engine on the host (its keys, back-channel sign-out)
+# at host.docker.internal; browsers and the engine reach Keycloak at
+# localhost:8180, so the issuer is the same for both.
+name: reasonr-auth
+
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: start-dev --http-port 8180
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8180
+      KC_HEALTH_ENABLED: "true"
+    ports: ["8180:8180"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
