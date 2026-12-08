@@ -1,0 +1,30 @@
+# auth/contexts/Auth/identity.fake.rr
+# Identity in tests and demos: it takes what it is asked; an email that
+# is already someone's is refused, as Keycloak refuses it.
+
+fake Identity
+  taken set<string>
+
+  command Take(email string)
+    took(email: email)
+
+  event took(email string)
+    taken = taken.with(email)
+
+  request invite(userId User.Id, email string, name string?, appName string)
+    if email in taken
+      [userId].InviteFailed(reason: "the email is someone else's")
+      return
+    took(email: email)
+
+  request disable(userId User.Id)
+    return
+
+  request enable(userId User.Id)
+    return
+
+  request signOut(userId User.Id)
+    return
+
+  request remove(userId User.Id)
+    return

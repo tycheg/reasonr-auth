@@ -1,0 +1,8 @@
+# auth/apps/Accounts/app.rr
+# People's accounts at the identity provider, for an administrator:
+# invite, disable, sign out everywhere, delete.
+
+@title("Accounts") @language(en)
+app(authAdmin) Accounts
+  Menu
+    People

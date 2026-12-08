@@ -3,3 +3,28 @@
 @title("Account")
 screen MyAccount
   Card(User.Me)
+
+@title("People")
+screen People
+  Toolbar
+    Edit(User.Invite, label: "Invite")
+  Table(User.People, onOpen: Person)
+    Filters
+      search
+    Columns
+      name
+      phone
+      disabled
+
+@title("Person")
+screen Person(userId User.Id)
+  Card(User.Account)
+    name
+    phone
+    disabled
+    inviteProblem
+    Actions
+      Button(User.Disable, label: "Disable", visible: !disabled)
+      Button(User.Enable, label: "Enable", visible: disabled)
+      Button(User.SignOutEverywhere, label: "Sign out everywhere")
+      Confirm(User.Delete, label: "Delete")

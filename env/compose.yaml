@@ -5,7 +5,7 @@
 #
 #   docker compose -f env/compose.yaml up -d
 #   KEYCLOAK_ADMIN_PASSWORD=admin reasonr-auth apply --keycloak http://localhost:8180 \
-#     --engine http://localhost:8080 --internal http://host.docker.internal:8080 src
+#     --engine http://localhost:8080 --internal http://host.docker.internal:8080 --smtp mailpit:1025 src
 #
 # Keycloak reaches the engine on the host (its keys, back-channel sign-out)
 # at host.docker.internal; browsers and the engine reach Keycloak at
@@ -23,3 +23,10 @@ services:
       KC_HEALTH_ENABLED: "true"
     ports: ["8180:8180"]
     extra_hosts: ["host.docker.internal:host-gateway"]
+
+  # Keycloak's mail (invitations, password resets) lands here: the web UI
+  # at http://localhost:8025, the API at /api/v1/messages. Keycloak sends
+  # to mailpit:1025 (reasonr-auth apply --smtp mailpit:1025).
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]

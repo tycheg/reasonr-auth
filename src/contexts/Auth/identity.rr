@@ -1,0 +1,20 @@
+# auth/contexts/Auth/identity.rr
+
+role identity
+
+## The identity provider (Keycloak, a realm per tenant): what the model asks
+## of people's accounts. The module's integration does it over Keycloak's
+## Admin API (reasonr-auth/identity); a test or a demo has the fake.
+external(identity) Identity
+  ## Create the account of a person invited by email and send the
+  ## provider's email: set a password, verify the email; its link leads to
+  ## the app
+  request invite(userId User.Id, email string, name string?, appName string)
+  ## The person cannot sign in, and their sessions end
+  request disable(userId User.Id)
+  ## The person can sign in again
+  request enable(userId User.Id)
+  ## Every session of the person ends: they sign in again
+  request signOut(userId User.Id)
+  ## The account goes: the person is forgotten
+  request remove(userId User.Id)

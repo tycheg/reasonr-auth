@@ -25,25 +25,31 @@ type Options struct {
 	Internal string
 	// Title is the realm's display name; "" — the tenant.
 	Title string
+	// SMTP is the mail server Keycloak sends its emails through (an
+	// invitation, a password reset): host:port; "" — none.
+	SMTP string
+	// From is the sender of those emails.
+	From string
 }
 
 // Realm is a Keycloak realm representation: the part the generator sets.
 type Realm struct {
-	Realm                 string   `json:"realm"`
-	Enabled               bool     `json:"enabled"`
-	DisplayName           string   `json:"displayName,omitempty"`
-	SSLRequired           string   `json:"sslRequired"`
-	RegistrationAllowed   bool     `json:"registrationAllowed"`
-	LoginWithEmailAllowed bool     `json:"loginWithEmailAllowed"`
-	ResetPasswordAllowed  bool     `json:"resetPasswordAllowed"`
-	BruteForceProtected   bool     `json:"bruteForceProtected"`
-	AccessTokenLifespan   int      `json:"accessTokenLifespan"`
-	SSOSessionIdle        int      `json:"ssoSessionIdleTimeout"`
-	SSOSessionMax         int      `json:"ssoSessionMaxLifespan"`
-	RevokeRefreshToken    bool     `json:"revokeRefreshToken"`
-	Roles                 *Roles   `json:"roles,omitempty"`
-	Clients               []Client `json:"clients,omitempty"`
-	Users                 []User   `json:"users,omitempty"`
+	Realm                 string            `json:"realm"`
+	Enabled               bool              `json:"enabled"`
+	DisplayName           string            `json:"displayName,omitempty"`
+	SSLRequired           string            `json:"sslRequired"`
+	RegistrationAllowed   bool              `json:"registrationAllowed"`
+	LoginWithEmailAllowed bool              `json:"loginWithEmailAllowed"`
+	ResetPasswordAllowed  bool              `json:"resetPasswordAllowed"`
+	BruteForceProtected   bool              `json:"bruteForceProtected"`
+	AccessTokenLifespan   int               `json:"accessTokenLifespan"`
+	SSOSessionIdle        int               `json:"ssoSessionIdleTimeout"`
+	SSOSessionMax         int               `json:"ssoSessionMaxLifespan"`
+	RevokeRefreshToken    bool              `json:"revokeRefreshToken"`
+	SMTPServer            map[string]string `json:"smtpServer,omitempty"`
+	Roles                 *Roles            `json:"roles,omitempty"`
+	Clients               []Client          `json:"clients,omitempty"`
+	Users                 []User            `json:"users,omitempty"`
 }
 
 // Roles are the realm's roles.
@@ -120,6 +126,10 @@ func Generate(m *reasonr.Model, o Options) *Realm {
 		AccessTokenLifespan: 300, SSOSessionIdle: 1800, SSOSessionMax: 36000,
 		Roles: &Roles{Realm: []Role{}},
 	}
+	if host, port, ok := strings.Cut(o.SMTP, ":"); ok {
+		r.SMTPServer = map[string]string{"host": host, "port": port, "from": cmpOr(o.From, "noreply@"+host), "fromDisplayName": r.DisplayName,
+			"auth": "false", "ssl": "false", "starttls": "false"}
+	}
 	for _, name := range PeopleRoles(m.Schema()) {
 		r.Roles.Realm = append(r.Roles.Realm, Role{Name: name, Description: "A role of the model, given to people here"})
 	}
@@ -128,7 +138,8 @@ func Generate(m *reasonr.Model, o Options) *Realm {
 			ClientID: app.Name, Name: cmpOr(app.Title, app.Name), Enabled: true, Protocol: "openid-connect",
 			ClientAuthenticatorType: "client-jwt", StandardFlowEnabled: true,
 			RootURL: engine, BaseURL: "/ui/" + app.Name + "/",
-			RedirectURIs: []string{engine + "/auth/callback"}, WebOrigins: []string{engine},
+			// The callback, and the app itself: an invitation's email leads there.
+			RedirectURIs: []string{engine + "/auth/callback", engine + "/ui/*"}, WebOrigins: []string{engine},
 			Attributes: map[string]string{
 				"pkce.code.challenge.method":          "S256",
 				"use.jwks.url":                        "true",

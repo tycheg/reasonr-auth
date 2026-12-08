@@ -8,7 +8,12 @@
 //	reasonr-auth seed --keycloak URL [--admin user] --engine URL [--tenant T] [--password P] [dir]
 //	    add the people of the engine's sign-in portal (test mode or a demo
 //	    tenant) as the realm's users with the same ids and one password
+//	reasonr-auth serve --keycloak URL [--admin user] --engine URL [--api URL] [--listen :8091] --test-auth
+//	    the integration service of Auth.Identity: invitations, disabling,
+//	    signing out and deleting accounts in the tenant's realm
 //
+// realm and apply take --smtp host:port and --from: the mail Keycloak sends
+// (invitations).
 // The administrator's password is in KEYCLOAK_ADMIN_PASSWORD.
 package main
 
@@ -18,8 +23,10 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
 
+	"github.com/tycheg/reasonr-auth/identity"
 	"github.com/tycheg/reasonr-auth/keycloak"
 	reasonr "github.com/tycheg/reasonr-compiler"
 )
@@ -38,13 +45,18 @@ func main() {
 	kc := fs.String("keycloak", "", "Keycloak's address")
 	admin := fs.String("admin", "admin", "Keycloak's administrator (master realm); the password in KEYCLOAK_ADMIN_PASSWORD")
 	password := fs.String("password", "demo", "seed: the users' password")
+	smtp := fs.String("smtp", "", "realm, apply: Keycloak's mail server host:port")
+	from := fs.String("from", "", "realm, apply: the sender of Keycloak's mail")
+	listen := fs.String("listen", ":8091", "serve: the address")
+	api := fs.String("api", "", "serve: the engine's API as the service reaches it; --engine by default")
+	testAuth := fs.Bool("test-auth", false, "serve: answer the engine with the test scheme (reasonrd dev)")
 	_ = fs.Parse(args)
 	dir := "src"
 	if fs.NArg() > 0 {
 		dir = fs.Arg(0)
 	}
 	ctx := context.Background()
-	opts := keycloak.Options{Tenant: *tenant, Engine: *engine, Internal: *internal, Title: *title}
+	opts := keycloak.Options{Tenant: *tenant, Engine: *engine, Internal: *internal, Title: *title, SMTP: *smtp, From: *from}
 	k := &keycloak.Admin{URL: *kc, User: *admin, Password: os.Getenv("KEYCLOAK_ADMIN_PASSWORD")}
 	switch cmd {
 	case "realm":
@@ -73,9 +85,25 @@ func main() {
 		added, err := k.AddUsers(ctx, *tenant, keycloak.Seed(people, keycloak.PeopleRoles(m.Schema()), *password))
 		fail(err)
 		fmt.Printf("realm %s: %d users added of %d people, password %q\n", *tenant, added, len(people), *password)
+	case "serve":
+		need(*kc, "--keycloak")
+		if !*testAuth {
+			fmt.Fprintln(os.Stderr, "reasonr-auth: serve answers with the test scheme only yet: --test-auth")
+			os.Exit(2)
+		}
+		srv := &identity.Server{Service: &identity.Service{Admin: k, Engine: *engine}, Engine: cmpOr(*api, *engine), Token: identity.TestToken}
+		fmt.Printf("reasonr-auth: Identity at %s\n", *listen)
+		fail(http.ListenAndServe(*listen, srv))
 	default:
 		usage()
 	}
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 func realmJSON(dir string, o keycloak.Options) []byte {
@@ -113,6 +141,6 @@ func fail(err error) {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: reasonr-auth realm|apply|seed [flags] [dir]")
+	fmt.Fprintln(os.Stderr, "usage: reasonr-auth realm|apply|seed|serve [flags] [dir]")
 	os.Exit(2)
 }

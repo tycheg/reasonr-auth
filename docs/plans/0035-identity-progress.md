@@ -4,7 +4,7 @@
 |---|---|
 | **Plan** | [0035-identity.md](0035-identity.md) |
 | **Branch** | `identity` in reasonr-auth, reasonr-engine, reasonr-web, reasonr-compiler |
-| **Status** | P1, K1 and K2 done 2026-12-08 |
+| **Status** | P1, K1, K2 and K3 done 2026-12-08 |
 
 ## P1. The sign-in portal — done 2026-12-08
 
@@ -49,3 +49,29 @@ Checked end to end with Keycloak 26.8.2 (compose) and `reasonrd dev` on the pilo
 2. Portal → Rider → "Sign in with an account" → Keycloak's page → Emma's phone and `demo` → the rider app as Emma Moore.
 3. "Sign out" → Keycloak → back, `/auth/me` 401.
 4. An administrator's "sign out" of Emma in Keycloak → the engine logs "session ended by the identity provider", and the next request is 401.
+
+## K3. User ↔ actor — done 2026-12-08
+
+| Repository | What |
+|---|---|
+| reasonr-engine | `session.SignedIn` calls `Auth.User.SignedIn` after each sign-in, as the person. Its one parameter is a value whose fields take the token's claims by name (snake case; `phone` is also `phone_number`; a missing claim is none, false or ""). A model without the command is left alone; a failure is logged. `ingress.ui.auth.session.signed_in` names another command, or "" for none. Test: `TestSignedIn` (a kernel on `testdata/portal`) |
+| reasonr-auth | `Auth.User` keeps the profile: name, email, emailVerified, phone, locale. `registered` and `profileChanged`; `Sync` goes.
+- Administrator (`authAdmin`) commands: `Invite` (@create; the model chooses the id), `Disable`, `Enable`, `SignOutEverywhere`, `Delete` (`forget`); `People` (text search) and `Account` queries; answers from role `identity`: `InviteFailed`, `Deleted`.
+- The external system `Identity` (invite, disable, enable, signOut, remove) and its fake.
+- Apps: `Account` (`MyAccount`) and `Accounts` (`People`, `Person` with the actions).
+- Go: `identity.Service` over the Admin API (`Invite`: a partial import with the model's id, then `execute-actions-email` VERIFY_EMAIL and UPDATE_PASSWORD, leading to `/ui/<app>/`; `SetEnabled`, `SignOut`, `DeleteUser`, `GetUser`). `identity.Server` follows the engine's contract: the engine's ES256 JWT by its JWKS, run before the reply (a failure gets 502 and the engine retries), answers in the background. `reasonr-auth serve --test-auth`. The Admin client signs in again when its token (a minute) runs out.
+- The realm gets SMTP (`--smtp`, `--from`) and `/ui/*` redirects; `env/compose.yaml` gets Mailpit.
+- 13 model tests on memory, api and web with full coverage; Go tests against Keycloak and Mailpit (`TestIdentity`) |
+| reasonr-compiler | A test may expect `alreadyExists`: the bytecode lacked it (a compiler fault); the bank example tests it |
+| pilot-model | The account test gives the sign-in's profile; the German texts follow; the module from its checkout (`replace`) |
+
+Found on the way:
+- A user's id is unique across all of Keycloak's realms, not per realm. The model's ids are random uuids, so two tenants do not collide. Demo data copied with its ids into two tenants would.
+- When the username (email) is taken, Keycloak's partial import with SKIP returns 200 with `SKIPPED` and the other user's id, not 409. `Invite` reads that as "someone else's email".
+- A project connects its own flows to the module with an ACL file in the module's context (`src/contexts/Auth/<source>.acl.rr`). The compiler accepts it.
+
+Checked end to end on the pilot (Keycloak, Mailpit, `reasonr-auth serve`, `reasonrd dev --integrations Identity=…`):
+1. `Invite` as authAdmin sends Keycloak's email to Mailpit.
+2. The link leads to setting a password.
+3. Signing in through Keycloak gives a session whose `me` is the id the model chose, and the model knows the name and the email.
+4. `Disable` reaches Keycloak.

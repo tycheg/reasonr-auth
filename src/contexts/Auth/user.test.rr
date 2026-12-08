@@ -36,3 +36,102 @@ test "Someone who never signed in has no account"
     User.Me().as(u1)
   then
     error(notSignedIn())
+
+test "An invited person's account waits for them"
+  let u1 = new User.Id
+  when
+    [u1].Invite(inviteEmail: "maria@example.com", inviteName: "Maria Lopez", appName: "Office").as(authAdmin)
+  then
+    request(Identity.invite(userId: u1, email: "maria@example.com", name: "Maria Lopez", appName: "Office"))
+
+test "The invited person signs in from the provider's email"
+  let u1 = new User.Id
+  given
+    [u1].Invite(inviteEmail: "maria@example.com", inviteName: "Maria Lopez", appName: "Office").as(authAdmin)
+    [u1].SignedIn(
+      profile: Profile(name: "Maria Lopez", email: "maria@example.com", emailVerified: true, phone: none, locale: "en"),
+    ).as(u1)
+  when
+    User.Me().as(u1)
+  then
+    matches(name: "Maria Lopez", email: "maria@example.com")
+
+test "An email that is someone else's is not invited"
+  let u1 = new User.Id
+  given
+    Identity.Take(email: "maria@example.com")
+    [u1].Invite(inviteEmail: "maria@example.com", inviteName: none, appName: "Office").as(authAdmin)
+  when
+    User.Account(userId: u1).as(authAdmin)
+  then
+    matches(inviteProblem: "the email is someone else's")
+
+test "A person is invited once"
+  let u1 = new User.Id
+  given
+    [u1].Invite(inviteEmail: "maria@example.com", inviteName: none, appName: "Office").as(authAdmin)
+  when
+    [u1].Invite(inviteEmail: "maria@example.com", inviteName: none, appName: "Office").as(authAdmin)
+  then
+    error(alreadyExists())
+
+test "A disabled person cannot sign in until enabled"
+  let u1 = new User.Id
+  given
+    [u1].SignedIn(profile: emma).as(u1)
+  when
+    [u1].Disable().as(authAdmin)
+  then
+    request(Identity.disable(userId: u1))
+    User.Account(userId: u1).as(authAdmin).matches(disabled: true)
+
+test "An enabled person signs in again"
+  let u1 = new User.Id
+  given
+    [u1].SignedIn(profile: emma).as(u1)
+    [u1].Disable().as(authAdmin)
+  when
+    [u1].Enable().as(authAdmin)
+  then
+    request(Identity.enable(userId: u1))
+    User.Account(userId: u1).as(authAdmin).matches(disabled: false)
+
+test "Every session of a person ends"
+  let u1 = new User.Id
+  given
+    [u1].SignedIn(profile: emma).as(u1)
+  when
+    [u1].SignOutEverywhere().as(authAdmin)
+  then
+    request(Identity.signOut(userId: u1))
+
+test "A deleted person is forgotten here and at the provider"
+  let u1 = new User.Id
+  given
+    [u1].SignedIn(profile: emma).as(u1)
+  when
+    [u1].Delete().as(authAdmin)
+  then
+    request(Identity.remove(userId: u1))
+    User.Account(userId: u1).as(authAdmin).matches(name: "Emma Moore", phone: none)
+
+test "A person deleted at the provider is forgotten"
+  let u1 = new User.Id
+  given
+    [u1].SignedIn(profile: emma).as(u1)
+  when
+    [u1].Deleted().as(identity)
+  then
+    User.Account(userId: u1).as(authAdmin).matches(phone: none)
+
+test "An administrator finds people by name"
+  let u1 = new User.Id
+  let u2 = new User.Id
+  given
+    [u1].SignedIn(profile: emma).as(u1)
+    [u2].Invite(inviteEmail: "maria@example.com", inviteName: "Maria Lopez", appName: "Office").as(authAdmin)
+  when
+    User.People(search: "maria").as(authAdmin)
+  then
+    contains(userId: u2, name: "Maria Lopez", disabled: false)
+    excludes(userId: u1)

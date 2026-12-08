@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 )
 
 // Admin is Keycloak's Admin API, signed in as an administrator of the
@@ -19,6 +21,7 @@ type Admin struct {
 	Password string
 	Client   *http.Client // nil — http.DefaultClient
 
+	mu    sync.Mutex
 	token string
 }
 
@@ -54,16 +57,36 @@ func (k *Admin) signIn(ctx context.Context) error {
 	if err := json.Unmarshal(body, &t); err != nil {
 		return err
 	}
+	k.mu.Lock()
 	k.token = t.Access
+	k.mu.Unlock()
 	return nil
 }
 
-// do calls the Admin API: a 2xx answer is decoded into out (if any).
+// do calls the Admin API: a 2xx answer is decoded into out (if any). An
+// administrator's token lives a minute: a refused one signs in again, once.
 func (k *Admin) do(ctx context.Context, method, path string, in, out any) (int, error) {
-	if k.token == "" {
+	code, err := k.call(ctx, method, path, in, out)
+	if code == http.StatusUnauthorized {
+		k.mu.Lock()
+		k.token = ""
+		k.mu.Unlock()
+		code, err = k.call(ctx, method, path, in, out)
+	}
+	return code, err
+}
+
+func (k *Admin) call(ctx context.Context, method, path string, in, out any) (int, error) {
+	k.mu.Lock()
+	token := k.token
+	k.mu.Unlock()
+	if token == "" {
 		if err := k.signIn(ctx); err != nil {
 			return 0, err
 		}
+		k.mu.Lock()
+		token = k.token
+		k.mu.Unlock()
 	}
 	var body io.Reader
 	if in != nil {
@@ -77,7 +100,7 @@ func (k *Admin) do(ctx context.Context, method, path string, in, out any) (int, 
 	if err != nil {
 		return 0, err
 	}
-	req.Header.Set("Authorization", "Bearer "+k.token)
+	req.Header.Set("Authorization", "Bearer "+token)
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -176,4 +199,83 @@ func (k *Admin) Clients(ctx context.Context, realm string) ([]string, error) {
 		out[i] = c.ClientID
 	}
 	return out, nil
+}
+
+// ErrEmailTaken: the email of an invitation is another user's.
+var ErrEmailTaken = errors.New("the email is someone else's")
+
+// Invite makes the account of a person invited by email, with the id the
+// model chose, and sends Keycloak's email: verify the email, set a
+// password; its link leads back to redirect through the app's client.
+// An account with the id already there is invited again.
+func (k *Admin) Invite(ctx context.Context, realm, id, email, name, client, redirect string) error {
+	u := User{ID: id, Username: strings.ToLower(email), Email: strings.ToLower(email), Enabled: true}
+	u.FirstName, u.LastName, _ = strings.Cut(name, " ")
+	var res struct {
+		Results []struct{ Action, ID string }
+	}
+	code, err := k.do(ctx, http.MethodPost, "/"+url.PathEscape(realm)+"/partialImport",
+		map[string]any{"ifResourceExists": "SKIP", "users": []User{u}}, &res)
+	if code == http.StatusConflict {
+		return ErrEmailTaken
+	}
+	if err != nil {
+		return err
+	}
+	// A user of the username is there already: the same person invited
+	// again, or someone else with the email.
+	for _, r := range res.Results {
+		if r.Action == "SKIPPED" && r.ID != id {
+			return ErrEmailTaken
+		}
+	}
+	q := url.Values{"client_id": {client}, "redirect_uri": {redirect}, "lifespan": {"604800"}}
+	_, err = k.do(ctx, http.MethodPut, "/"+url.PathEscape(realm)+"/users/"+url.PathEscape(id)+"/execute-actions-email?"+q.Encode(),
+		[]string{"VERIFY_EMAIL", "UPDATE_PASSWORD"}, nil)
+	return err
+}
+
+// SetEnabled lets the person sign in or not; a disabled one's sessions end.
+func (k *Admin) SetEnabled(ctx context.Context, realm, id string, on bool) error {
+	if _, err := k.do(ctx, http.MethodPut, "/"+url.PathEscape(realm)+"/users/"+url.PathEscape(id), map[string]any{"enabled": on}, nil); err != nil {
+		return err
+	}
+	if on {
+		return nil
+	}
+	return k.SignOut(ctx, realm, id)
+}
+
+// SignOut ends every session of the person.
+func (k *Admin) SignOut(ctx context.Context, realm, id string) error {
+	_, err := k.do(ctx, http.MethodPost, "/"+url.PathEscape(realm)+"/users/"+url.PathEscape(id)+"/logout", nil, nil)
+	return err
+}
+
+// DeleteUser deletes the person's account; one already gone is fine.
+func (k *Admin) DeleteUser(ctx context.Context, realm, id string) error {
+	code, err := k.do(ctx, http.MethodDelete, "/"+url.PathEscape(realm)+"/users/"+url.PathEscape(id), nil, nil)
+	if code == http.StatusNotFound {
+		return nil
+	}
+	return err
+}
+
+// UserState is what the Admin API says of a person.
+type UserState struct {
+	ID              string   `json:"id"`
+	Username        string   `json:"username"`
+	Email           string   `json:"email"`
+	Enabled         bool     `json:"enabled"`
+	RequiredActions []string `json:"requiredActions"`
+}
+
+// GetUser reads a person's account; nil — there is none.
+func (k *Admin) GetUser(ctx context.Context, realm, id string) (*UserState, error) {
+	var u UserState
+	code, err := k.do(ctx, http.MethodGet, "/"+url.PathEscape(realm)+"/users/"+url.PathEscape(id), nil, &u)
+	if code == http.StatusNotFound {
+		return nil, nil
+	}
+	return &u, err
 }

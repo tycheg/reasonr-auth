@@ -22,12 +22,12 @@ func TestGenerate(t *testing.T) {
 	if len(r.Roles.Realm) != 1 || r.Roles.Realm[0].Name != "authAdmin" {
 		t.Fatalf("the roles: %+v", r.Roles)
 	}
-	if len(r.Clients) != 1 {
+	if len(r.Clients) != 2 || r.Clients[1].ClientID != "Accounts" {
 		t.Fatalf("the clients: %+v", r.Clients)
 	}
 	c := r.Clients[0]
 	if c.ClientID != "Account" || c.PublicClient || c.ClientAuthenticatorType != "client-jwt" || c.DirectAccessGrantsEnabled ||
-		c.RedirectURIs[0] != "https://app.example.com/auth/callback" || c.BaseURL != "/ui/Account/" {
+		c.RedirectURIs[0] != "https://app.example.com/auth/callback" || c.RedirectURIs[1] != "https://app.example.com/ui/*" || c.BaseURL != "/ui/Account/" {
 		t.Fatalf("the app's client: %+v", c)
 	}
 	for k, want := range map[string]string{

@@ -4,8 +4,9 @@ A ReasonR module (RFC §23.3): it is embedded into a project.
 
 | Part | What it gives |
 |---|---|
-| `src/contexts/Auth` | Bounded context `Auth`: actor `User` — a Keycloak user (the id is the token's `sub`), their name, query `Me`, screen `MyAccount` |
-| `src/apps/Account` | The account app `app(User) Account` |
+| `src/contexts/Auth` | Bounded context `Auth`: actor `User` — a Keycloak user (the id is the token's `sub`). Its profile comes from the token after each sign-in. An administrator (`authAdmin`) invites, disables, enables, signs out everywhere and deletes. The external system `Identity` does it at Keycloak |
+| `src/apps/Account`, `src/apps/Accounts` | A person's own account (`app(User) Account`), and the people for an administrator (`app(authAdmin) Accounts`) |
+| `identity`, `reasonr-auth serve` | The integration of `Identity` over Keycloak's Admin API (Go), and a whole service of it |
 | `web` | The sign-in portal: npm `@tycheg/reasonr-auth-web` |
 | `keycloak`, `cmd/reasonr-auth` | The realm of a tenant from the model, the Admin API, the demo users (Go) |
 | `env` | Keycloak for development and the tests (`compose.yaml`) |
@@ -85,16 +86,41 @@ Each static role gets a user of its name.
 Nothing in `reasonrd` or the tests starts containers: an environment is services by URL.
 
 ```sh
-docker compose -f env/compose.yaml up -d                     # Keycloak at http://localhost:8180, admin/admin
-KEYCLOAK_ADMIN_PASSWORD=admin reasonr-auth apply --keycloak http://localhost:8180 \
-  --engine http://localhost:8080 --internal http://host.docker.internal:8080 src
-reasonrd dev --config engine.dev.yaml src                    # with auth oidc and ui.auth.session as above
-KEYCLOAK_ADMIN_PASSWORD=admin reasonr-auth seed --keycloak http://localhost:8180 --engine http://localhost:8080 src
+docker compose -f env/compose.yaml up -d                     # Keycloak at http://localhost:8180 (admin/admin), Mailpit at :8025
+export KEYCLOAK_ADMIN_PASSWORD=admin
+reasonr-auth apply --keycloak http://localhost:8180 --engine http://localhost:8080 \
+  --internal http://host.docker.internal:8080 --smtp mailpit:1025 src
+reasonr-auth serve --keycloak http://localhost:8180 --engine http://localhost:8080 --listen :8097 --test-auth &
+reasonrd dev --config engine.dev.yaml --integrations Identity=http://localhost:8097 src   # auth oidc and ui.auth.session as above
+reasonr-auth seed --keycloak http://localhost:8180 --engine http://localhost:8080 src
 ```
 
 In test mode the sign-in portal offers both:
 - signing in as anyone with the test scheme;
 - "Sign in with an account", through Keycloak (Emma: her phone and `demo`).
+
+## People's accounts
+
+`Auth.User` is the person at the identity provider. Its id is the token's `sub`.
+
+- **After each sign-in** the engine calls `SignedIn(profile)` with the token's name, email, phone and locale. The first sign-in registers the user (`registered`); a later one with another profile changes it (`profileChanged`).
+- **An administrator** (`authAdmin`, given in the tenant's realm) works in the `Accounts` app:
+  - **Invite** a person by email. The model chooses the id, Keycloak makes the account with it and sends its email (verify the email, set a password), and the link leads to the app. An email that is someone else's comes back as `InviteFailed`.
+  - **Disable** and **Enable**: no sign-in, and the sessions end.
+  - **Sign out everywhere**.
+  - **Delete**: the account goes and the person is forgotten (`forget`). A deletion at Keycloak arrives as `Deleted` and forgets them too.
+
+The external system `Auth.Identity` carries these requests. Tests and demos have its fake. Elsewhere it is:
+- the `identity` Go package, in a project's integration service;
+- or `reasonr-auth serve`, a service of its own.
+
+**A project connects its own flows** with an ACL file in the module's context. For example `src/contexts/Auth/organization.acl.rr`:
+
+```rr
+acl Organization
+  on Organization.Employee.dismissed
+    [User.Id(id)].Disable()
+```
 
 ## The sign-in portal
 
@@ -134,7 +160,8 @@ The whole plan, with the Keycloak story, is [plan 0035](docs/plans/0035-identity
 | `src/apps/Account` | The account app |
 | `web` | The sign-in portal (`@tycheg/reasonr-auth-web`): `src/Portal.tsx`, tests in `test/` |
 | `keycloak` | The realm generator and Keycloak's Admin API (Go); tests against a Keycloak at `REASONR_KEYCLOAK` |
-| `cmd/reasonr-auth` | The tool: `realm`, `apply`, `seed` |
+| `identity` | The integration of `Auth.Identity` over the Admin API (Go); tests against `REASONR_KEYCLOAK` and its Mailpit |
+| `cmd/reasonr-auth` | The tool: `realm`, `apply`, `seed`, `serve` |
 | `env` | Keycloak for development and tests |
 | `docs/plans` | Plan 0035: identity and access |
 | `reasonr.yaml` | The module: `github.com/tycheg/reasonr-auth` |

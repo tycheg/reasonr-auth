@@ -14,6 +14,12 @@ actor User
   @personal phone string?
   locale string?
   joinedAt timestamp?
+  invitedAt timestamp?
+  inviteProblem string
+  disabled bool
+
+  @text
+  index byWords(name)
 
   ## After each sign-in, the profile from the identity provider's token:
   ## the first sign-in registers the user, a later one with another
@@ -42,7 +48,80 @@ actor User
     phone = profile.phone
     locale = profile.locale
 
+  ## Invite a person by email to an app: the identity provider makes the
+  ## account and sends its email; the person signs in from the link
+  @create
+  command(authAdmin) Invite(inviteEmail string, inviteName string?, appName string)
+    invited(inviteEmail: inviteEmail, inviteName: inviteName, at: now)
+    Identity.invite(userId: id, email: inviteEmail, name: inviteName, appName: appName)
+
+  ## The identity provider could not invite: the email is someone else's
+  command(identity) InviteFailed(reason string)
+    inviteRefused(reason: reason)
+
+  ## The person cannot sign in until enabled; their sessions end
+  command(authAdmin) Disable()
+    if disabled
+      return
+    accessChanged(off: true)
+    Identity.disable(userId: id)
+
+  ## The person can sign in again
+  command(authAdmin) Enable()
+    if !disabled
+      return
+    accessChanged(off: false)
+    Identity.enable(userId: id)
+
+  ## Every session of the person ends: a lost phone, a changed role
+  command(authAdmin) SignOutEverywhere()
+    Identity.signOut(userId: id)
+
+  ## The account goes and the person is forgotten
+  command(authAdmin) Delete()
+    Identity.remove(userId: id)
+    forget(id)
+
+  ## The account went at the identity provider: the person is forgotten
+  command(identity) Deleted()
+    forget(id)
+
+  @title("Invited")
+  event invited(inviteEmail string, inviteName string?, at timestamp)
+    email = inviteEmail
+    name = inviteName
+    invitedAt = at
+
+  @title("The invitation was refused: {reason}")
+  event inviteRefused(reason string)
+    inviteProblem = reason
+
+  @title("Signing in is {off}")
+  event accessChanged(off bool)
+    disabled = off
+
   error notSignedIn
+
+  ## People's accounts, for an administrator
+  query(authAdmin) People(search string?, pageReq PageRequest) page<PersonRow>
+    return [User]
+      .where(byWords.matches(search))
+      .page(pageReq)
+      .select(PersonRow(userId: id, name: name, phone: phone, disabled: disabled))
+
+  ## A person's account, for an administrator
+  query(authAdmin) Account(userId User.Id) AccountState
+    let u = [userId]
+    if u == none
+      notSignedIn()
+      return
+    return AccountState(
+      userId: userId,
+      name: u.name,
+      phone: u.phone,
+      disabled: u.disabled,
+      inviteProblem: u.inviteProblem,
+    )
 
   ## My account
   query(User) Me() Account
@@ -65,3 +144,16 @@ value Account
   name string?
   @personal email string?
   @personal phone string?
+
+value PersonRow
+  userId User.Id
+  name string?
+  @personal phone string?
+  disabled bool
+
+value AccountState
+  userId User.Id
+  name string?
+  @personal phone string?
+  disabled bool
+  inviteProblem string
