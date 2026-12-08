@@ -30,6 +30,9 @@ type Options struct {
 	SMTP string
 	// From is the sender of those emails.
 	From string
+	// Phone are the customer apps that sign in by phone on their own
+	// screens: the engine's phone provider, brokered (phone.go).
+	Phone []string
 }
 
 // Realm is a Keycloak realm representation: the part the generator sets.
@@ -51,6 +54,11 @@ type Realm struct {
 	Roles                 *Roles            `json:"roles,omitempty"`
 	Clients               []Client          `json:"clients,omitempty"`
 	Users                 []User            `json:"users,omitempty"`
+	// The phone sign-in (phone.go).
+	IdentityProviders       []IdentityProvider       `json:"identityProviders,omitempty"`
+	IdentityProviderMappers []IdentityProviderMapper `json:"identityProviderMappers,omitempty"`
+	AuthenticationFlows     []Flow                   `json:"authenticationFlows,omitempty"`
+	AuthenticatorConfig     []AuthenticatorConfig    `json:"authenticatorConfig,omitempty"`
 }
 
 // Roles are the realm's roles.
@@ -83,6 +91,8 @@ type Client struct {
 	WebOrigins                []string          `json:"webOrigins"`
 	Attributes                map[string]string `json:"attributes"`
 	ProtocolMappers           []Mapper          `json:"protocolMappers"`
+	// FlowOverrides are the client's own flows by kind (browser): flow ids.
+	FlowOverrides map[string]string `json:"authenticationFlowBindingOverrides,omitempty"`
 }
 
 // Mapper is a protocol mapper: a claim of the tokens.
@@ -153,6 +163,9 @@ func Generate(m *reasonr.Model, o Options) *Realm {
 			},
 			ProtocolMappers: []Mapper{rolesMapper(), phoneMapper()},
 		})
+	}
+	if len(o.Phone) > 0 {
+		phone(r, engine, internal, o.Phone)
 	}
 	return r
 }

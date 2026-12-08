@@ -4,7 +4,7 @@
 |---|---|
 | **Plan** | [0035-identity.md](0035-identity.md) |
 | **Branch** | `identity` in reasonr-auth, reasonr-engine, reasonr-web, reasonr-compiler |
-| **Status** | P1, K1–K4 done, K5 in part, 2026-12-08 |
+| **Status** | P1, K1–K4 and K6 done, K5 in part, 2026-12-08 |
 
 ## P1. The sign-in portal — done 2026-12-08
 
@@ -87,3 +87,31 @@ Checked on the pilot: deleting Olivia in Keycloak's console made the model forge
 `reasonr-auth serve` answers the engine as an external system does (RFC §18): an HS256 token for every tenant (`tid: "*"`, role `identity`), signed with the secret the engine's `jwt` authentication shares (`--secret-env`, `REASONR_INTEGRATIONS_SECRET`), and the tenant in `X-Reasonr-Tenant`. `--test-auth` stays for `reasonrd dev`. Checked on the pilot: the engine with `oidc` and `jwt` on Bearer, and an invitation to a taken email answered with `InviteFailed`.
 
 Left: service accounts in each realm for the external systems' roles (client credentials instead of the shared secret), Keycloak as the authorization server of MCP clients.
+
+## K6. Customers sign in by phone — done 2026-12-08
+
+| Repository | What |
+|---|---|
+| reasonr-engine | `session.Phone`: the engine as a small OpenID Connect provider of verified phones at `/auth/phone/`.
+- Endpoints: discovery, `authorize` (only a broker endpoint of a trusted issuer, only from a sign-in the app started), `state`, `start`, `verify` (`X-Reasonr-Session`), `token`.
+- The flow lives in an encrypted cookie `reasonr_phone`. The code is sealed with the session key, lasts a minute, and works once.
+- The identity provider authenticates by its realm's key: `private_key_jwt`, checked by the realm's JWKS before the code is used up.
+- The ID token is signed by the engine's key (`Signer.Sign`): `sub` and `phone_number` are the phone in E.164, `phone_number_verified`.
+- The verifier is `PhoneVerifier`: `TwilioVerify` (Verifications and VerificationCheck), or `TestVerifier` in test mode, whose code is `000000`.
+- Configuration: `ui.auth.session.phone: { client, verify: { type: twilio, account_env, token_env, service } }`.
+- Tests: `TestPhone`, `TestTwilioVerify` |
+| reasonr-auth | `keycloak.Options.Phone` and `apply --phone Rider,Driver`:
+- the identity provider `phone` (oidc; tokens and keys from the engine's internal address; private_key_jwt RS256; the login hint passed on);
+- mappers: the username and `phone_number` from the claim;
+- the flow `phone first sign-in` (create the user if unique, else link automatically);
+- the flow `phone browser` (cookie, else the redirector to `phone`), bound to the apps' clients by a flow id derived from the realm.
+
+A realm made before the phone sign-in is refused by `apply`: a partial import takes no flows. Make it again, or apply with keycloak-config-cli |
+| reasonr-web | `?_phone=1`: `usePhoneStep` (state, start, verify, then on to the provider), `SignInProps.phone`, and the plain `PhoneForm` without a screen of the app's own. Tests: `phone.test.tsx` |
+| pilot-ui | Theya's `SignIn` asks the code ("Enter the code we texted to …", send a new code) and, without a hint, the number. A wrong code and an expired sign-in say so. `signin.test.tsx` |
+
+Found on the way: Keycloak's "detect existing broker user" in a subflow after "create user if unique" fails the first sign-in (`invalid_user_credentials`). Keycloak's own "automatically link" flow is two alternatives: create user if unique, then automatically set existing user.
+
+Checked end to end (Keycloak 26.8.2, the pilot on `reasonrd dev`, pilot-ui's Theya):
+1. Rider → the account → Keycloak redirects at once to the engine → Theya asks the number → the code screen → `000000` → the rider app as Emma, with her id from the demo (linked by her phone).
+2. A new phone becomes a user silently, and the model registers it with the phone.

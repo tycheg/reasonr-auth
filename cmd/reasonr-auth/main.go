@@ -16,7 +16,8 @@
 //	    engine's jwt authentication shares it), or the test scheme
 //
 // realm and apply take --smtp host:port and --from: the mail Keycloak sends
-// (invitations).
+// (invitations); --phone the customer apps that sign in by phone on their
+// own screens (the engine's phone provider, brokered).
 // The administrator's password is in KEYCLOAK_ADMIN_PASSWORD.
 package main
 
@@ -29,6 +30,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/tycheg/reasonr-auth/identity"
 	"github.com/tycheg/reasonr-auth/keycloak"
@@ -50,6 +52,7 @@ func main() {
 	admin := fs.String("admin", "admin", "Keycloak's administrator (master realm); the password in KEYCLOAK_ADMIN_PASSWORD")
 	password := fs.String("password", "demo", "seed: the users' password")
 	smtp := fs.String("smtp", "", "realm, apply: Keycloak's mail server host:port")
+	phoneApps := fs.String("phone", "", "realm, apply: the apps that sign in by phone on their own screens, by comma (Rider,Driver)")
 	from := fs.String("from", "", "realm, apply: the sender of Keycloak's mail")
 	listen := fs.String("listen", ":8091", "serve: the address")
 	api := fs.String("api", "", "serve: the engine's API as the service reaches it; --engine by default")
@@ -62,6 +65,9 @@ func main() {
 	}
 	ctx := context.Background()
 	opts := keycloak.Options{Tenant: *tenant, Engine: *engine, Internal: *internal, Title: *title, SMTP: *smtp, From: *from}
+	if *phoneApps != "" {
+		opts.Phone = strings.Split(*phoneApps, ",")
+	}
 	k := &keycloak.Admin{URL: *kc, User: *admin, Password: os.Getenv("KEYCLOAK_ADMIN_PASSWORD")}
 	switch cmd {
 	case "realm":

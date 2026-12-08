@@ -136,13 +136,27 @@ func (k *Admin) Apply(ctx context.Context, r *Realm) (created bool, err error) {
 	case err != nil:
 		return false, err
 	default:
+		// Flows are made with the realm: a partial import does not take them.
+		if len(r.AuthenticationFlows) > 0 {
+			var flows []struct{ Alias string }
+			if _, err := k.do(ctx, http.MethodGet, "/"+url.PathEscape(r.Realm)+"/authentication/flows", nil, &flows); err != nil {
+				return false, err
+			}
+			for _, f := range r.AuthenticationFlows {
+				if f.TopLevel && !slices.ContainsFunc(flows, func(x struct{ Alias string }) bool { return x.Alias == f.Alias }) {
+					return false, fmt.Errorf("keycloak: realm %s has no flow %q: it predates the phone sign-in; make it again, or apply the realm with keycloak-config-cli", r.Realm, f.Alias)
+				}
+			}
+		}
 		settings := *r
 		settings.Roles, settings.Clients, settings.Users = nil, nil, nil
+		settings.IdentityProviders, settings.IdentityProviderMappers, settings.AuthenticationFlows, settings.AuthenticatorConfig = nil, nil, nil, nil
 		if _, err := k.do(ctx, http.MethodPut, "/"+url.PathEscape(r.Realm), settings, nil); err != nil {
 			return false, err
 		}
 		if _, err = k.do(ctx, http.MethodPost, "/"+url.PathEscape(r.Realm)+"/partialImport",
-			map[string]any{"ifResourceExists": "OVERWRITE", "roles": r.Roles, "clients": r.Clients}, nil); err != nil {
+			map[string]any{"ifResourceExists": "OVERWRITE", "roles": r.Roles, "clients": r.Clients,
+				"identityProviders": r.IdentityProviders, "identityProviderMappers": r.IdentityProviderMappers}, nil); err != nil {
 			return false, err
 		}
 	}

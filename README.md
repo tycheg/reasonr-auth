@@ -65,6 +65,15 @@ The engine's endpoints are:
 - `/auth/logout?back=`;
 - `/auth/backchannel-logout`.
 
+### Customers sign in by phone, on the app's screens
+
+`reasonr-auth apply --phone Rider,Driver` gives these apps' clients:
+- the identity provider `phone`: the engine's phone provider, which Keycloak authenticates to with the realm's key;
+- a browser flow: an earlier session, else straight to `phone`;
+- a silent first sign-in: a new phone makes a user, and a known one links to its user (the phone is the username).
+
+The engine takes `ui.auth.session.phone`. It texts the code through Twilio Verify; in test mode it sends nothing, and the code is `000000`. The app's `SignIn` screen asks the phone, then the code (`SignInProps.phone`). The person never sees Keycloak's pages, and nothing of ours runs inside Keycloak.
+
 ### The tool
 
 ```sh
