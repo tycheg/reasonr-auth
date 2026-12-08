@@ -1,0 +1,24 @@
+# Keycloak and Mailpit for tests in Kubernetes (plan 0035, §4.10): plain
+# Deployments and Services in one namespace — no operator, no CRD, nothing
+# privileged, non-root (a PaaS with minimal rights). Inside the cluster the
+# browsers of the web test workers, the engine and the tests all reach
+# Keycloak at http://keycloak:8180, so its issuer is the same for all.
+#
+#   kubectl apply -k env/k8s -n <namespace>
+#
+# Each test makes its tenant's realm through the Admin API and deletes it
+# after (reasonr-auth apply, keycloak.Admin): one Keycloak serves every
+# worker in parallel.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - keycloak.yaml
+  - mailpit.yaml
+labels:
+  - pairs: { app.kubernetes.io/part-of: reasonr-auth }
+# The administrator of the test Keycloak: replace it outside tests.
+secretGenerator:
+  - name: keycloak-admin
+    literals: [password=admin]
+generatorOptions:
+  disableNameSuffixHash: true

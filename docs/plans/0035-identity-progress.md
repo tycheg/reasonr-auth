@@ -4,7 +4,7 @@
 |---|---|
 | **Plan** | [0035-identity.md](0035-identity.md) |
 | **Branch** | `identity` in reasonr-auth, reasonr-engine, reasonr-web, reasonr-compiler |
-| **Status** | P1, K1–K4 and K6 done, K5 in part, 2026-12-08 |
+| **Status** | P1, K1–K4 and K6 done; K5 and K7 in part; 2026-12-08 |
 
 ## P1. The sign-in portal — done 2026-12-08
 
@@ -115,3 +115,11 @@ Found on the way: Keycloak's "detect existing broker user" in a subflow after "c
 Checked end to end (Keycloak 26.8.2, the pilot on `reasonrd dev`, pilot-ui's Theya):
 1. Rider → the account → Keycloak redirects at once to the engine → Theya asks the number → the code screen → `000000` → the rider app as Emma, with her id from the demo (linked by her phone).
 2. A new phone becomes a user silently, and the model registers it with the phone.
+
+## K7. Deployment and docs — in part 2026-12-08
+
+- `env/k8s` (kustomize): Keycloak 26.8.2 in dev mode and Mailpit, non-root (uid 1000), capabilities dropped, RuntimeDefault seccomp, readiness and startup probes on Keycloak's management port. The administrator is a generated test secret. `kubectl kustomize env/k8s` renders it, and Mailpit was checked running as uid 1000. **Not applied to a cluster yet: none at hand.**
+- The skill `reasonr-signin` (reasonr-skills).
+- RFC §31 (sign-in, oidc, session, phone), the runtime's interface, this README.
+
+Left: Keycloak in pilot-platform's deployment (`start` on PostgreSQL, keycloak-config-cli with the generated realm); K5's service accounts per realm and Keycloak as the MCP clients' authorization server; the release 0.7.3.

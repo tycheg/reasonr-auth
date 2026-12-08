@@ -131,6 +131,15 @@ acl Organization
     [User.Id(id)].Disable()
 ```
 
+### In Kubernetes
+
+`kubectl apply -k env/k8s -n <namespace>` makes Keycloak (dev mode, data in an emptyDir) and Mailpit:
+- plain Deployments and Services;
+- no operator and no CRD;
+- non-root, all capabilities dropped, the RuntimeDefault seccomp profile.
+
+Inside the cluster the browsers of the web test workers, the engine and the tests reach Keycloak at `http://keycloak:8180`, so its issuer is the same for all. Each test makes its tenant's realm through the Admin API and deletes it after (0.3 s), so one Keycloak serves every worker in parallel. Production runs Keycloak's `start` on PostgreSQL with its own hostname, and the realm comes from the model either way (keycloak-config-cli or `reasonr-auth apply`).
+
 ## The sign-in portal
 
 For development, tests, demos and support. At `/ui/`, or in an app without a session, a person chooses:
@@ -171,7 +180,7 @@ The whole plan, with the Keycloak story, is [plan 0035](docs/plans/0035-identity
 | `keycloak` | The realm generator and Keycloak's Admin API (Go); tests against a Keycloak at `REASONR_KEYCLOAK` |
 | `identity` | The integration of `Auth.Identity` over the Admin API (Go); tests against `REASONR_KEYCLOAK` and its Mailpit |
 | `cmd/reasonr-auth` | The tool: `realm`, `apply`, `seed`, `serve` |
-| `env` | Keycloak for development and tests |
+| `env` | Keycloak and Mailpit for development (`compose.yaml`) and tests in Kubernetes (`k8s/`) |
 | `docs/plans` | Plan 0035: identity and access |
 | `reasonr.yaml` | The module: `github.com/tycheg/reasonr-auth` |
 
