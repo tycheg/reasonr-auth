@@ -74,6 +74,11 @@ The engine's endpoints are:
 
 The engine takes `ui.auth.session.phone`. It texts the code through Twilio Verify; in test mode it sends nothing, and the code is `000000`. The app's `SignIn` screen asks the phone, then the code (`SignInProps.phone`). The person never sees Keycloak's pages, and nothing of ours runs inside Keycloak.
 
+### Machines
+
+- **External systems** answer the engine with their service account's token in the tenant's realm. `apply` makes a client `system-<role>` for each `external(role)` and gives its account the role. Its secret is derived from one master secret (`REASONR_SYSTEMS_SECRET`) and the realm, so an integration service keeps one secret for every tenant (`keycloak.ClientCredentials`; `reasonr-auth serve` uses it). The engine takes such tokens as machines: `auth: oidc` with `machine: client_id`.
+- **AI agents** (MCP) sign in through the public client `mcp` (`--agents`: PKCE, loopback redirects). The engine's `/.well-known/oauth-protected-resource?tenant=…` names the tenant's realm.
+
 ### The tool
 
 ```sh

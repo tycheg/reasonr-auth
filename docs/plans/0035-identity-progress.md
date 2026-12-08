@@ -4,7 +4,7 @@
 |---|---|
 | **Plan** | [0035-identity.md](0035-identity.md) |
 | **Branch** | `identity` in reasonr-auth, reasonr-engine, reasonr-web, reasonr-compiler |
-| **Status** | P1, K1–K4 and K6 done; K5 and K7 in part; 2026-12-08 |
+| **Status** | Done 2026-12-08 but the release (0.7.3) |
 
 ## P1. The sign-in portal — done 2026-12-08
 
@@ -123,3 +123,26 @@ Checked end to end (Keycloak 26.8.2, the pilot on `reasonrd dev`, pilot-ui's The
 - RFC §31 (sign-in, oidc, session, phone), the runtime's interface, this README.
 
 Left: Keycloak in pilot-platform's deployment (`start` on PostgreSQL, keycloak-config-cli with the generated realm); K5's service accounts per realm and Keycloak as the MCP clients' authorization server; the release 0.7.3.
+
+## K5. Machines — done 2026-12-08
+
+- **reasonr-engine:**
+  - `auth: oidc` has `machine` (the claim of a service account's token, `client_id`): such a caller has roles and no actor.
+  - The MCP resource metadata replaces `{tenant}` with the request's tenant.
+  - Tests: `TestOIDC`, `TestProtectedResource`.
+- **reasonr-auth:**
+  - `SystemRoles`; a client `system-<role>` per external system role, whose secret is derived from one master secret and the realm (`SystemSecret`, HMAC-SHA256).
+  - The systems' roles become realm roles. `Apply` gives each service account its role through the Admin API, because an import does not.
+  - The public client `mcp` (`--agents`).
+  - `ClientCredentials` caches a tenant's token.
+  - `serve` answers the engine as the service account when `REASONR_SYSTEMS_SECRET` is set.
+  - Test: `TestSystems` against Keycloak.
+- **Checked on the pilot:** the engine with `oidc` and `machine: client_id` only (no shared secret). An invitation to a taken email was answered with `InviteFailed` by the service account of role `identity`.
+
+## K7. Deployment — done 2026-12-08
+
+- **pilot-platform** (branch `identity`):
+  - `engine.yaml` signs in through Keycloak: oidc per tenant with machines, the session with the phone through Twilio Verify, and jwt kept for the integration service.
+  - `make realm TENANT=…` generates the realm from the pinned model: phone for Rider and Driver, `mcp`, mail.
+  - `deploy/keycloak` applies it with keycloak-config-cli (a non-root Job). The realms hold the service accounts' secrets and are never committed.
+- **Not run against a cluster:** none at hand. The image's `fareline-engine check` needs reasonrd 0.7.3 for the new keys.

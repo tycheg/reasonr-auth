@@ -160,6 +160,9 @@ func (k *Admin) Apply(ctx context.Context, r *Realm) (created bool, err error) {
 			return false, err
 		}
 	}
+	if err := k.grantSystemRoles(ctx, r); err != nil {
+		return created, err
+	}
 	return created, k.profile(ctx, r.Realm)
 }
 

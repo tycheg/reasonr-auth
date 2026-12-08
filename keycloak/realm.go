@@ -33,6 +33,11 @@ type Options struct {
 	// Phone are the customer apps that sign in by phone on their own
 	// screens: the engine's phone provider, brokered (phone.go).
 	Phone []string
+	// SystemSecret is the master secret of the external systems' service
+	// accounts (systems.go); none — no service accounts.
+	SystemSecret []byte
+	// Agents: the public client mcp for AI agents (PKCE, loopback redirects).
+	Agents bool
 }
 
 // Realm is a Keycloak realm representation: the part the generator sets.
@@ -80,6 +85,7 @@ type Client struct {
 	Protocol                  string            `json:"protocol"`
 	PublicClient              bool              `json:"publicClient"`
 	ClientAuthenticatorType   string            `json:"clientAuthenticatorType"`
+	Secret                    string            `json:"secret,omitempty"`
 	StandardFlowEnabled       bool              `json:"standardFlowEnabled"`
 	DirectAccessGrantsEnabled bool              `json:"directAccessGrantsEnabled"`
 	ImplicitFlowEnabled       bool              `json:"implicitFlowEnabled"`
@@ -164,6 +170,7 @@ func Generate(m *reasonr.Model, o Options) *Realm {
 			ProtocolMappers: []Mapper{rolesMapper(), phoneMapper()},
 		})
 	}
+	systems(r, m.Schema(), o)
 	if len(o.Phone) > 0 {
 		phone(r, engine, internal, o.Phone)
 	}

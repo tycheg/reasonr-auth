@@ -58,6 +58,8 @@ func main() {
 	api := fs.String("api", "", "serve: the engine's API as the service reaches it; --engine by default")
 	testAuth := fs.Bool("test-auth", false, "serve: answer the engine with the test scheme (reasonrd dev)")
 	secretEnv := fs.String("secret-env", "REASONR_INTEGRATIONS_SECRET", "serve: the variable with the secret the engine's jwt authentication shares")
+	systemsEnv := fs.String("systems-env", "REASONR_SYSTEMS_SECRET", "realm, apply, serve: the variable with the master secret of the external systems' service accounts")
+	agents := fs.Bool("agents", false, "realm, apply: the public client mcp for AI agents")
 	_ = fs.Parse(args)
 	dir := "src"
 	if fs.NArg() > 0 {
@@ -67,6 +69,10 @@ func main() {
 	opts := keycloak.Options{Tenant: *tenant, Engine: *engine, Internal: *internal, Title: *title, SMTP: *smtp, From: *from}
 	if *phoneApps != "" {
 		opts.Phone = strings.Split(*phoneApps, ",")
+	}
+	opts.Agents = *agents
+	if v := os.Getenv(*systemsEnv); v != "" {
+		opts.SystemSecret = []byte(v)
 	}
 	k := &keycloak.Admin{URL: *kc, User: *admin, Password: os.Getenv("KEYCLOAK_ADMIN_PASSWORD")}
 	switch cmd {
@@ -99,13 +105,15 @@ func main() {
 	case "serve":
 		need(*kc, "--keycloak")
 		srv := &identity.Server{Service: &identity.Service{Admin: k, Engine: *engine}, Engine: cmpOr(*api, *engine), Token: identity.TestToken}
-		if !*testAuth {
-			secret := os.Getenv(*secretEnv)
-			if secret == "" {
-				fmt.Fprintf(os.Stderr, "reasonr-auth: serve answers the engine with the secret in %s (its jwt authentication's), or --test-auth\n", *secretEnv)
-				os.Exit(2)
-			}
-			srv.Token = identity.SecretToken([]byte(secret))
+		switch {
+		case *testAuth:
+		case len(opts.SystemSecret) > 0: // the service account of role identity in the tenant's realm
+			srv.Token = (&keycloak.ClientCredentials{Keycloak: *kc, Role: "identity", Master: opts.SystemSecret}).Token
+		case os.Getenv(*secretEnv) != "":
+			srv.Token = identity.SecretToken([]byte(os.Getenv(*secretEnv)))
+		default:
+			fmt.Fprintf(os.Stderr, "reasonr-auth: serve answers the engine as the service account of role identity (%s), with the secret its jwt authentication shares (%s), or --test-auth\n", *systemsEnv, *secretEnv)
+			os.Exit(2)
 		}
 		// Deletions in Keycloak's console reach the model.
 		go (&identity.Poller{Admin: k, Answer: srv.Answer, Log: slog.Default()}).Run(ctx)

@@ -19,7 +19,7 @@ func TestGenerate(t *testing.T) {
 	if r.Realm != "acme" || r.DisplayName != "acme" || r.RegistrationAllowed || !r.BruteForceProtected || r.AccessTokenLifespan != 300 {
 		t.Fatalf("the realm: %+v", r)
 	}
-	if len(r.Roles.Realm) != 1 || r.Roles.Realm[0].Name != "authAdmin" {
+	if len(r.Roles.Realm) != 2 || r.Roles.Realm[0].Name != "authAdmin" || r.Roles.Realm[1].Name != "identity" {
 		t.Fatalf("the roles: %+v", r.Roles)
 	}
 	if len(r.Clients) != 2 || r.Clients[1].ClientID != "Accounts" {
