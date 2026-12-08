@@ -40,7 +40,7 @@ func TestGenerate(t *testing.T) {
 			t.Errorf("%s: %q, want %q", k, c.Attributes[k], want)
 		}
 	}
-	if len(c.ProtocolMappers) != 1 || c.ProtocolMappers[0].Config["claim.name"] != "roles" {
+	if len(c.ProtocolMappers) != 2 || c.ProtocolMappers[0].Config["claim.name"] != "roles" || c.ProtocolMappers[1].Config["claim.name"] != "phone_number" {
 		t.Fatalf("the roles claim: %+v", c.ProtocolMappers)
 	}
 }

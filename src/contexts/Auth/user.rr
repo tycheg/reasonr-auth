@@ -2,28 +2,66 @@
 
 role authAdmin
 
-## A Keycloak user: the id is the token subject. A project bounded context
-## translates it into its own actor through an ACL: actor Auth.User as Customer.
+## A person of the identity provider (Keycloak): the id is the token's
+## subject. After each sign-in the engine passes the profile from the
+## token (SignedIn). A project's bounded context translates the user into
+## its own actor through an ACL: actor Customer = Auth.User.
 actor User
   id uuid
   name string?
+  @personal email string?
+  emailVerified bool
+  @personal phone string?
+  locale string?
+  joinedAt timestamp?
 
-  ## The user name from the Keycloak profile, after sign-in
-  command(self) Sync(userName string)
-    synced(userName: userName)
+  ## After each sign-in, the profile from the identity provider's token:
+  ## the first sign-in registers the user, a later one with another
+  ## profile changes it
+  command(self) SignedIn(profile Profile)
+    if ![id]
+      registered(profile: profile, at: now)
+      return
+    if profile != Profile(name: name, email: email, emailVerified: emailVerified, phone: phone, locale: locale)
+      profileChanged(profile: profile)
 
-  event synced(userName string)
-    name = userName
+  @title("Signed in for the first time")
+  event registered(profile Profile, at timestamp)
+    name = profile.name
+    email = profile.email
+    emailVerified = profile.emailVerified
+    phone = profile.phone
+    locale = profile.locale
+    joinedAt = at
 
-  error notSynced
+  @title("The profile changed at the identity provider")
+  event profileChanged(profile Profile)
+    name = profile.name
+    email = profile.email
+    emailVerified = profile.emailVerified
+    phone = profile.phone
+    locale = profile.locale
+
+  error notSignedIn
 
   ## My account
   query(User) Me() Account
     let u = [me]
     if u == none
-      notSynced()
+      notSignedIn()
       return
-    return Account(name: u.name)
+    return Account(name: u.name, email: u.email, phone: u.phone)
+
+## A person's profile at the identity provider: the token's claims name,
+## email, email_verified, phone_number and locale
+value Profile
+  name string?
+  @personal email string?
+  emailVerified bool
+  @personal phone string?
+  locale string?
 
 value Account
   name string?
+  @personal email string?
+  @personal phone string?

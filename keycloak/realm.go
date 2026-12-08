@@ -138,7 +138,7 @@ func Generate(m *reasonr.Model, o Options) *Realm {
 				"backchannel.logout.session.required": "true",
 				"post.logout.redirect.uris":           engine + "/*",
 			},
-			ProtocolMappers: []Mapper{rolesMapper()},
+			ProtocolMappers: []Mapper{rolesMapper(), phoneMapper()},
 		})
 	}
 	return r
@@ -150,6 +150,14 @@ func rolesMapper() Mapper {
 	return Mapper{Name: "roles", Protocol: "openid-connect", ProtocolMapper: "oidc-usermodel-realm-role-mapper",
 		Config: map[string]string{"claim.name": "roles", "multivalued": "true", "jsonType.label": "String",
 			"access.token.claim": "true", "id.token.claim": "false", "userinfo.token.claim": "true", "introspection.token.claim": "true"}}
+}
+
+// phoneMapper puts the user's phone_number attribute into the tokens: the
+// engine passes it to the model with the rest of the profile.
+func phoneMapper() Mapper {
+	return Mapper{Name: "phone number", Protocol: "openid-connect", ProtocolMapper: "oidc-usermodel-attribute-mapper",
+		Config: map[string]string{"user.attribute": "phone_number", "claim.name": "phone_number", "jsonType.label": "String",
+			"access.token.claim": "true", "id.token.claim": "true", "userinfo.token.claim": "true", "introspection.token.claim": "true"}}
 }
 
 // PeopleRoles are the model's roles people have: every role but those

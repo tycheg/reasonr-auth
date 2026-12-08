@@ -1,8 +1,38 @@
 # auth/contexts/Auth/user.test.rr
+# SignedIn is the engine's call after a sign-in, not a person's action:
+# the tests give it and look at the account.
 
-test "A user updates their name"
+let emma = Profile(name: "Emma Moore", email: none, emailVerified: false, phone: "+15125550101", locale: "en")
+
+test "The first sign-in registers the user"
+  let u1 = new User.Id
+  given
+    [u1].SignedIn(profile: emma).as(u1)
+  when
+    User.Me().as(u1)
+  then
+    matches(name: "Emma Moore", phone: "+15125550101")
+
+test "A sign-in with another profile changes it"
+  let u1 = new User.Id
+  let married = Profile(
+    name: "Emma Hall",
+    email: "emma@example.com",
+    emailVerified: true,
+    phone: "+15125550101",
+    locale: "en",
+  )
+  given
+    [u1].SignedIn(profile: emma).as(u1)
+    [u1].SignedIn(profile: married).as(u1)
+  when
+    User.Me().as(u1)
+  then
+    matches(name: "Emma Hall", email: "emma@example.com")
+
+test "Someone who never signed in has no account"
   let u1 = new User.Id
   when
-    [u1].Sync(userName: "Anna").as(u1)
+    User.Me().as(u1)
   then
-    User.Me().as(u1).matches(name: "Anna")
+    error(notSignedIn())

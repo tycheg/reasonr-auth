@@ -3,5 +3,3 @@
 @title("Account")
 screen MyAccount
   Card(User.Me)
-    Actions
-      Edit(User.Sync, label: "Update name")
