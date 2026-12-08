@@ -81,10 +81,24 @@ actor User
   command(authAdmin) Delete()
     Identity.remove(userId: id)
     forget(id)
+    forgotten()
 
   ## The account went at the identity provider: the person is forgotten
   command(identity) Deleted()
     forget(id)
+    forgotten()
+
+  ## The person deletes their own account, as app stores require of an app
+  ## with sign-up: it goes at the identity provider, and the person is
+  ## forgotten
+  @title("Delete my account")
+  command(self) Leave()
+    if ![id]
+      notSignedIn()
+      return
+    Identity.remove(userId: id)
+    forget(id)
+    forgotten()
 
   @title("Invited")
   event invited(inviteEmail string, inviteName string?, at timestamp)
@@ -99,6 +113,11 @@ actor User
   @title("Signing in is {off}")
   event accessChanged(off bool)
     disabled = off
+
+  ## The account is gone and its personal data forgotten: a project's
+  ## contexts forget their own data of the person on this event
+  @title("The account is deleted")
+  event forgotten()
 
   error notSignedIn
 

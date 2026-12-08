@@ -135,3 +135,20 @@ test "An administrator finds people by name"
   then
     contains(userId: u2, name: "Maria Lopez", disabled: false)
     excludes(userId: u1)
+
+test "A person deletes their own account: it goes at the provider and is forgotten"
+  let u1 = new User.Id
+  given
+    [u1].SignedIn(profile: emma).as(u1)
+  when
+    [u1].Leave().as(u1)
+  then
+    request(Identity.remove(userId: u1))
+    User.Account(userId: u1).as(authAdmin).matches(phone: none)
+
+test "Someone who never signed in has no account to delete"
+  let u1 = new User.Id
+  when
+    [u1].Leave().as(u1)
+  then
+    error(notSignedIn())

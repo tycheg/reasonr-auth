@@ -3,6 +3,11 @@
 @title("Account")
 screen MyAccount
   Card(User.Me)
+    name
+    email
+    phone
+    Actions
+      Confirm(User.Leave, label: "Delete my account")
 
 @title("People")
 screen People
