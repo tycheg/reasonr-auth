@@ -47,6 +47,7 @@ type Realm struct {
 	SSOSessionMax         int               `json:"ssoSessionMaxLifespan"`
 	RevokeRefreshToken    bool              `json:"revokeRefreshToken"`
 	SMTPServer            map[string]string `json:"smtpServer,omitempty"`
+	AdminEventsEnabled    bool              `json:"adminEventsEnabled"`
 	Roles                 *Roles            `json:"roles,omitempty"`
 	Clients               []Client          `json:"clients,omitempty"`
 	Users                 []User            `json:"users,omitempty"`
@@ -124,7 +125,8 @@ func Generate(m *reasonr.Model, o Options) *Realm {
 		Realm: o.Tenant, Enabled: true, DisplayName: cmpOr(o.Title, o.Tenant), SSLRequired: "external",
 		LoginWithEmailAllowed: true, ResetPasswordAllowed: true, BruteForceProtected: true,
 		AccessTokenLifespan: 300, SSOSessionIdle: 1800, SSOSessionMax: 36000,
-		Roles: &Roles{Realm: []Role{}},
+		AdminEventsEnabled: true, // the integration reads deletions in the console (identity.Poller)
+		Roles:              &Roles{Realm: []Role{}},
 	}
 	if host, port, ok := strings.Cut(o.SMTP, ":"); ok {
 		r.SMTPServer = map[string]string{"host": host, "port": port, "from": cmpOr(o.From, "noreply@"+host), "fromDisplayName": r.DisplayName,

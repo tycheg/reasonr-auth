@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -45,6 +46,23 @@ type Server struct {
 // TestToken answers the engine in test mode (reasonrd dev): the test scheme with role identity.
 func TestToken(_ context.Context, tenant string) (string, error) {
 	return "Test role=identity, tenant=" + tenant, nil
+}
+
+// SecretToken answers the engine as an external system does (RFC §18):
+// a short HS256 token for every tenant (tid "*") with role identity,
+// signed with the secret the engine's jwt authentication shares
+// (secret_env, tenant: { claim: tid, any: "*" }); the tenant goes in
+// X-Reasonr-Tenant.
+func SecretToken(secret []byte) func(context.Context, string) (string, error) {
+	return func(context.Context, string) (string, error) {
+		now := time.Now()
+		h, _ := json.Marshal(map[string]string{"alg": "HS256", "typ": "JWT"})
+		c, _ := json.Marshal(map[string]any{"tid": "*", "roles": []string{"identity"}, "iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix()})
+		signed := base64.RawURLEncoding.EncodeToString(h) + "." + base64.RawURLEncoding.EncodeToString(c)
+		mac := hmac.New(sha256.New, secret)
+		mac.Write([]byte(signed))
+		return "Bearer " + signed + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil)), nil
+	}
 }
 
 func (s *Server) init() {
@@ -112,6 +130,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// Answer sends a command to the model, from role identity; a fault is
+// retried.
+func (s *Server) Answer(ctx context.Context, tenant string, a *Answer) error {
+	s.init()
+	return s.answer(ctx, tenant, a)
+}
+
 // answer sends a command to the engine; a fault is retried.
 func (s *Server) answer(ctx context.Context, tenant string, a *Answer) error {
 	body, _ := json.Marshal(a.Args)
@@ -128,6 +153,7 @@ func (s *Server) answer(ctx context.Context, tenant string, a *Answer) error {
 			auth = "Bearer " + auth
 		}
 		req.Header.Set("Authorization", auth)
+		req.Header.Set("X-Reasonr-Tenant", tenant)
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := s.client.Do(req)
 		if err == nil {

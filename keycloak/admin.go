@@ -2,6 +2,7 @@ package keycloak
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,8 +10,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Admin is Keycloak's Admin API, signed in as an administrator of the
@@ -278,4 +281,48 @@ func (k *Admin) GetUser(ctx context.Context, realm, id string) (*UserState, erro
 		return nil, nil
 	}
 	return &u, err
+}
+
+// Realms lists the realms but master: the tenants.
+func (k *Admin) Realms(ctx context.Context) ([]string, error) {
+	var rs []struct {
+		Realm string `json:"realm"`
+	}
+	if _, err := k.do(ctx, http.MethodGet, "", nil, &rs); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, r := range rs {
+		if r.Realm != "master" {
+			out = append(out, r.Realm)
+		}
+	}
+	return out, nil
+}
+
+// AdminEvent is an administrator's change in a realm.
+type AdminEvent struct {
+	ID            string `json:"id"`
+	Time          int64  `json:"time"` // milliseconds
+	OperationType string `json:"operationType"`
+	ResourceType  string `json:"resourceType"`
+	ResourcePath  string `json:"resourcePath"`
+}
+
+// UserDeletions are the users deleted in a realm since the moment given,
+// oldest first (admin events: adminEventsEnabled).
+func (k *Admin) UserDeletions(ctx context.Context, realm string, since time.Time) ([]AdminEvent, error) {
+	q := url.Values{"operationTypes": {"DELETE"}, "resourceTypes": {"USER"}, "dateFrom": {since.UTC().Format("2006-01-02")}, "max": {"500"}}
+	var es []AdminEvent
+	if _, err := k.do(ctx, http.MethodGet, "/"+url.PathEscape(realm)+"/admin-events?"+q.Encode(), nil, &es); err != nil {
+		return nil, err
+	}
+	var out []AdminEvent
+	for _, e := range es {
+		if e.Time >= since.UnixMilli() && strings.HasPrefix(e.ResourcePath, "users/") {
+			out = append(out, e)
+		}
+	}
+	slices.SortFunc(out, func(a, b AdminEvent) int { return cmp.Compare(a.Time, b.Time) })
+	return out, nil
 }

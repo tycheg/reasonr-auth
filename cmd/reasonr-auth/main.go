@@ -8,9 +8,12 @@
 //	reasonr-auth seed --keycloak URL [--admin user] --engine URL [--tenant T] [--password P] [dir]
 //	    add the people of the engine's sign-in portal (test mode or a demo
 //	    tenant) as the realm's users with the same ids and one password
-//	reasonr-auth serve --keycloak URL [--admin user] --engine URL [--api URL] [--listen :8091] --test-auth
+//	reasonr-auth serve --keycloak URL [--admin user] --engine URL [--api URL] [--listen :8091] [--test-auth | --secret-env V]
 //	    the integration service of Auth.Identity: invitations, disabling,
-//	    signing out and deleting accounts in the tenant's realm
+//	    signing out and deleting accounts in the tenant's realm; deletions
+//	    in Keycloak's console reach the model. It answers the engine with a
+//	    token signed by the secret in REASONR_INTEGRATIONS_SECRET (the
+//	    engine's jwt authentication shares it), or the test scheme
 //
 // realm and apply take --smtp host:port and --from: the mail Keycloak sends
 // (invitations).
@@ -23,6 +26,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 
@@ -50,6 +54,7 @@ func main() {
 	listen := fs.String("listen", ":8091", "serve: the address")
 	api := fs.String("api", "", "serve: the engine's API as the service reaches it; --engine by default")
 	testAuth := fs.Bool("test-auth", false, "serve: answer the engine with the test scheme (reasonrd dev)")
+	secretEnv := fs.String("secret-env", "REASONR_INTEGRATIONS_SECRET", "serve: the variable with the secret the engine's jwt authentication shares")
 	_ = fs.Parse(args)
 	dir := "src"
 	if fs.NArg() > 0 {
@@ -87,11 +92,17 @@ func main() {
 		fmt.Printf("realm %s: %d users added of %d people, password %q\n", *tenant, added, len(people), *password)
 	case "serve":
 		need(*kc, "--keycloak")
-		if !*testAuth {
-			fmt.Fprintln(os.Stderr, "reasonr-auth: serve answers with the test scheme only yet: --test-auth")
-			os.Exit(2)
-		}
 		srv := &identity.Server{Service: &identity.Service{Admin: k, Engine: *engine}, Engine: cmpOr(*api, *engine), Token: identity.TestToken}
+		if !*testAuth {
+			secret := os.Getenv(*secretEnv)
+			if secret == "" {
+				fmt.Fprintf(os.Stderr, "reasonr-auth: serve answers the engine with the secret in %s (its jwt authentication's), or --test-auth\n", *secretEnv)
+				os.Exit(2)
+			}
+			srv.Token = identity.SecretToken([]byte(secret))
+		}
+		// Deletions in Keycloak's console reach the model.
+		go (&identity.Poller{Admin: k, Answer: srv.Answer, Log: slog.Default()}).Run(ctx)
 		fmt.Printf("reasonr-auth: Identity at %s\n", *listen)
 		fail(http.ListenAndServe(*listen, srv))
 	default:

@@ -4,7 +4,7 @@
 |---|---|
 | **Plan** | [0035-identity.md](0035-identity.md) |
 | **Branch** | `identity` in reasonr-auth, reasonr-engine, reasonr-web, reasonr-compiler |
-| **Status** | P1, K1, K2 and K3 done 2026-12-08 |
+| **Status** | P1, K1–K4 done, K5 in part, 2026-12-08 |
 
 ## P1. The sign-in portal — done 2026-12-08
 
@@ -75,3 +75,15 @@ Checked end to end on the pilot (Keycloak, Mailpit, `reasonr-auth serve`, `reaso
 2. The link leads to setting a password.
 3. Signing in through Keycloak gives a session whose `me` is the id the model chose, and the model knows the name and the email.
 4. `Disable` reaches Keycloak.
+
+## K4. Events from Keycloak — done 2026-12-08
+
+`identity.Poller` reads the admin events of every realm but master (`Admin.Realms`, `Admin.UserDeletions`: USER DELETE, oldest first) every 30 s. Each account deleted in a console becomes `Auth.User.Deleted` for that tenant, and the model forgets the person. A realm is read from the service's start, then from the last event it saw; each event is answered once. The realm turns admin events on (`adminEventsEnabled`). `reasonr-auth serve` runs the poller. Test: `TestPoller` against Keycloak.
+
+Checked on the pilot: deleting Olivia in Keycloak's console made the model forget her email within half a minute.
+
+## K5. Machines — in part 2026-12-08
+
+`reasonr-auth serve` answers the engine as an external system does (RFC §18): an HS256 token for every tenant (`tid: "*"`, role `identity`), signed with the secret the engine's `jwt` authentication shares (`--secret-env`, `REASONR_INTEGRATIONS_SECRET`), and the tenant in `X-Reasonr-Tenant`. `--test-auth` stays for `reasonrd dev`. Checked on the pilot: the engine with `oidc` and `jwt` on Bearer, and an invitation to a taken email answered with `InviteFailed`.
+
+Left: service accounts in each realm for the external systems' roles (client credentials instead of the shared secret), Keycloak as the authorization server of MCP clients.
