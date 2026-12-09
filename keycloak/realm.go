@@ -6,6 +6,7 @@
 package keycloak
 
 import (
+	_ "embed"
 	"slices"
 	"strings"
 
@@ -64,6 +65,34 @@ type Realm struct {
 	IdentityProviderMappers []IdentityProviderMapper `json:"identityProviderMappers,omitempty"`
 	AuthenticationFlows     []Flow                   `json:"authenticationFlows,omitempty"`
 	AuthenticatorConfig     []AuthenticatorConfig    `json:"authenticatorConfig,omitempty"`
+	// Components: the user profile (userProfile).
+	Components map[string][]Component `json:"components,omitempty"`
+}
+
+// Component is a realm component: a provider and its configuration.
+type Component struct {
+	Name          string              `json:"name"`
+	ProviderID    string              `json:"providerId"`
+	SubComponents map[string]any      `json:"subComponents"`
+	Config        map[string][]string `json:"config"`
+}
+
+// profileJSON is the realm's user profile: Keycloak's default but nothing
+// is required besides the username, since a person may have only a phone
+// (riders and drivers sign in by it), so Keycloak never stops a sign-in to
+// ask for an email or names; attributes the profile does not declare
+// (phone_number) are kept, for administrators.
+//
+//go:embed userprofile.json
+var profileJSON string
+
+// userProfile is the user profile as a component of the realm: a realm
+// imported whole (keycloak-config-cli, Keycloak's import) gets it too.
+func userProfile() map[string][]Component {
+	return map[string][]Component{"org.keycloak.userprofile.UserProfileProvider": {{
+		Name: "declarative-user-profile", ProviderID: "declarative-user-profile", SubComponents: map[string]any{},
+		Config: map[string][]string{"kc.user.profile.config": {profileJSON}},
+	}}}
 }
 
 // Roles are the realm's roles.
@@ -97,6 +126,8 @@ type Client struct {
 	WebOrigins                []string          `json:"webOrigins"`
 	Attributes                map[string]string `json:"attributes"`
 	ProtocolMappers           []Mapper          `json:"protocolMappers"`
+	// DefaultClientScopes: the scopes of every token; empty — Keycloak's.
+	DefaultClientScopes []string `json:"defaultClientScopes,omitempty"`
 	// FlowOverrides are the client's own flows by kind (browser): flow ids.
 	FlowOverrides map[string]string `json:"authenticationFlowBindingOverrides,omitempty"`
 }
@@ -121,6 +152,8 @@ type User struct {
 	Attributes    map[string][]string `json:"attributes,omitempty"`
 	RealmRoles    []string            `json:"realmRoles,omitempty"`
 	Credentials   []Credential        `json:"credentials,omitempty"`
+	// ServiceAccountClientID makes the user a client's service account.
+	ServiceAccountClientID string `json:"serviceAccountClientId,omitempty"`
 }
 
 // Credential is a user's password.
@@ -143,6 +176,7 @@ func Generate(m *reasonr.Model, o Options) *Realm {
 		AccessTokenLifespan: 300, SSOSessionIdle: 1800, SSOSessionMax: 36000,
 		AdminEventsEnabled: true, // the integration reads deletions in the console (identity.Poller)
 		Roles:              &Roles{Realm: []Role{}},
+		Components:         userProfile(),
 	}
 	if host, port, ok := strings.Cut(o.SMTP, ":"); ok {
 		r.SMTPServer = map[string]string{"host": host, "port": port, "from": cmpOr(o.From, "noreply@"+host), "fromDisplayName": r.DisplayName,

@@ -123,8 +123,9 @@ func (k *Admin) call(ctx context.Context, method, path string, in, out any) (int
 }
 
 // Apply creates the realm, or brings an existing one to r: its settings,
-// and its roles and clients overwritten by r's (partial import). Users
-// and anything r does not name stay. Then the user profile (profile).
+// and its roles and clients overwritten by r's (partial import), the
+// service accounts' roles and the user profile. Users and anything r does
+// not name stay.
 func (k *Admin) Apply(ctx context.Context, r *Realm) (created bool, err error) {
 	code, err := k.do(ctx, http.MethodGet, "/"+url.PathEscape(r.Realm), nil, nil)
 	switch {
@@ -149,7 +150,7 @@ func (k *Admin) Apply(ctx context.Context, r *Realm) (created bool, err error) {
 			}
 		}
 		settings := *r
-		settings.Roles, settings.Clients, settings.Users = nil, nil, nil
+		settings.Roles, settings.Clients, settings.Users, settings.Components = nil, nil, nil, nil
 		settings.IdentityProviders, settings.IdentityProviderMappers, settings.AuthenticationFlows, settings.AuthenticatorConfig = nil, nil, nil, nil
 		if _, err := k.do(ctx, http.MethodPut, "/"+url.PathEscape(r.Realm), settings, nil); err != nil {
 			return false, err
@@ -159,11 +160,12 @@ func (k *Admin) Apply(ctx context.Context, r *Realm) (created bool, err error) {
 				"identityProviders": r.IdentityProviders, "identityProviderMappers": r.IdentityProviderMappers}, nil); err != nil {
 			return false, err
 		}
+		if err := k.grantSystemRoles(ctx, r); err != nil {
+			return false, err
+		}
+		return false, k.profile(ctx, r.Realm)
 	}
-	if err := k.grantSystemRoles(ctx, r); err != nil {
-		return created, err
-	}
-	return created, k.profile(ctx, r.Realm)
+	return created, nil
 }
 
 // profile sets the realm's user profile: a person may have only a phone

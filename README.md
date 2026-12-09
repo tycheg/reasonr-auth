@@ -89,6 +89,12 @@ KEYCLOAK_ADMIN_PASSWORD=… reasonr-auth apply --keycloak https://sso.example.co
 KEYCLOAK_ADMIN_PASSWORD=… reasonr-auth seed --keycloak https://sso.example.com --engine http://localhost:8080 src
 ```
 
+The realm is whole: imported by keycloak-config-cli or by Keycloak, it has everything `apply` gives:
+- the service accounts with their roles;
+- the user profile that requires nothing but the username and keeps `phone_number`.
+
+With Keycloak in production mode, `--internal` must be an HTTPS or a local address: Keycloak refuses to call the engine's phone provider over plain HTTP elsewhere.
+
 `seed` reads the people of the engine's sign-in portal (test mode or a demo tenant). It makes them the realm's users with the same ids and one password (`demo`), so the demo data signs in through Keycloak too. The username is:
 - the phone or the email;
 - otherwise the name with the start of the id.

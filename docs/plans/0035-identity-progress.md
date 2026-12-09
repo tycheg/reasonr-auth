@@ -160,3 +160,18 @@ The stage's "done when" is met: the pilot's integration service answers with cli
 - **reasonr-auth:** `TestAgents`. The engine refuses an agent with the metadata's address; the realm's RFC 8414 metadata; the person signs in through `mcp` with PKCE on a loopback port; `initialize`, `tools/list` and `tools/call` with the person's roles. It needs reasonrd 0.7.4.
 - **Checked on the pilot:** the same flow by hand against the pilot's realm. An administrator sees 344 tools and the argument-free queries open to the role answer.
 - **Not checked:** a real agent's client (Claude Code and others) on a person's machine, because the sign-in opens a browser.
+
+## K7. Keycloak in pilot-platform's deployment — done 2026-12-09
+
+Checked on kind with a test PostgreSQL. Two findings that dev mode hid:
+- **The realm imported whole lacked what `apply` gives through the Admin API.** Its service accounts had no roles, and its user profile required an email and names and dropped `phone_number`, so a rider signing in by phone would have been asked for an email. Now the realm itself has:
+  - the service accounts' users with their roles;
+  - `service_account` among the system clients' scopes, for the `client_id` claim;
+  - the user profile as a component (`userprofile.json`: Keycloak 26's default, only the username required, unmanaged attributes kept).
+  - Test: `TestProfile`; `TestSystems` now covers the created realm.
+- **Keycloak in production mode refuses plain-HTTP addresses** that are not local, so `--internal http://fareline-engine:8080` failed the import. pilot-platform's realm calls the engine at its public address.
+
+pilot-platform:
+- `deploy/keycloak/keycloak.yaml`: `start` on PostgreSQL, two replicas (jdbc-ping), behind the proxy, non-root.
+- The realm job made the realm from scratch and ran again without changes. The tokens of `system-stripe`, `system-matching` and `system-identity` carry their roles, `client_id` and the public issuer.
+- Not run there: the engine.

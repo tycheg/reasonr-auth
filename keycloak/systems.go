@@ -59,7 +59,15 @@ func systems(r *Realm, s *reasonr.Schema, o Options) {
 			ServiceAccountsEnabled: true, RedirectURIs: []string{}, WebOrigins: []string{},
 			Attributes:      map[string]string{},
 			ProtocolMappers: []Mapper{rolesMapper()},
+			// Keycloak's, and service_account: its client_id claim tells
+			// the engine a machine. Keycloak adds it to an account it
+			// makes itself, not to one the realm names.
+			DefaultClientScopes: []string{"web-origins", "acr", "profile", "roles", "basic", "email", "service_account"},
 		})
+		// The account and its role, for a realm imported whole: an
+		// import of the client alone makes the account without the role.
+		r.Users = append(r.Users, User{Username: "service-account-" + SystemClient(role), Enabled: true,
+			ServiceAccountClientID: SystemClient(role), RealmRoles: []string{role}})
 	}
 	if o.Agents {
 		r.Clients = append(r.Clients, Client{
@@ -73,8 +81,9 @@ func systems(r *Realm, s *reasonr.Schema, o Options) {
 	}
 }
 
-// grantSystemRoles gives each external system's service account its role:
-// a realm import makes the account but gives it no role.
+// grantSystemRoles gives each external system's service account its role
+// in an existing realm: a partial import of a client makes its account but
+// gives it no role.
 func (k *Admin) grantSystemRoles(ctx context.Context, r *Realm) error {
 	realm := "/" + url.PathEscape(r.Realm)
 	for _, c := range r.Clients {
