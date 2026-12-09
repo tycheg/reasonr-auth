@@ -77,7 +77,7 @@ The engine takes `ui.auth.session.phone`. It texts the code through Twilio Verif
 ### Machines
 
 - **External systems** answer the engine with their service account's token in the tenant's realm. `apply` makes a client `system-<role>` for each `external(role)` and gives its account the role. Its secret is derived from one master secret (`REASONR_SYSTEMS_SECRET`) and the realm, so an integration service keeps one secret for every tenant (`keycloak.ClientCredentials`; `reasonr-auth serve` uses it). The engine takes such tokens as machines: `auth: oidc` with `machine: client_id`.
-- **AI agents** (MCP) sign in through the public client `mcp` (`--agents`: PKCE, loopback redirects). The engine's `/.well-known/oauth-protected-resource?tenant=…` names the tenant's realm.
+- **AI agents** (MCP) sign in through the public client `mcp` (`--agents`: PKCE, loopback redirects on any port), as the MCP authorization has it. The engine answers an agent without a token with 401, from `initialize` on. Its `WWW-Authenticate` names the protected resource metadata, `/.well-known/oauth-protected-resource?tenant=…`, which names the tenant's realm. The agent signs the person in on the realm's page and calls the tools with the person's roles. `TestAgents` runs the whole sign-in against Keycloak and `reasonrd`.
 
 ### The tool
 

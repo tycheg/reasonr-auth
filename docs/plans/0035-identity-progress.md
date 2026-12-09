@@ -146,3 +146,17 @@ Left: Keycloak in pilot-platform's deployment (`start` on PostgreSQL, keycloak-c
   - `make realm TENANT=…` generates the realm from the pinned model: phone for Rider and Driver, `mcp`, mail.
   - `deploy/keycloak` applies it with keycloak-config-cli (a non-root Job). The realms hold the service accounts' secrets and are never committed.
 - **Not run against a cluster:** none at hand. The image's `fareline-engine check` needs reasonrd 0.7.3 for the new keys.
+
+## K5. Machines — finished 2026-12-09
+
+The stage's "done when" is met: the pilot's integration service answers with client credentials, and an MCP client signs in.
+- **pilot-integrations:** `fareline-integrations --keycloak <address>` answers as the service account `system-<role>` of the tenant's realm, its secret derived from `REASONR_SYSTEMS_SECRET`; the token is cached per tenant and role. Tests: `TestServiceAccounts` (a fake token endpoint), `TestKeycloak` (the robot's query through a real Keycloak and engine; the geocoder's account is refused it).
+- **pilot-platform:** `engine.yaml` has no `jwt` and no shared secret: people and machines sign in through the realm.
+- **reasonr-engine:**
+  - `/mcp` needs credentials on every request, `initialize` too. Before, `initialize` was answered without them, so an agent never started the sign-in.
+  - The 401 of `/mcp` names the protected resource metadata (`WWW-Authenticate: Bearer resource_metadata="…"`, with the request's tenant).
+  - A query whose result is a list works as a tool. Before, it was a JSON-RPC error.
+  - Tests: `TestProtectedResource`, `TestMCP`.
+- **reasonr-auth:** `TestAgents`. The engine refuses an agent with the metadata's address; the realm's RFC 8414 metadata; the person signs in through `mcp` with PKCE on a loopback port; `initialize`, `tools/list` and `tools/call` with the person's roles. It needs reasonrd 0.7.4.
+- **Checked on the pilot:** the same flow by hand against the pilot's realm. An administrator sees 344 tools and the argument-free queries open to the role answer.
+- **Not checked:** a real agent's client (Claude Code and others) on a person's machine, because the sign-in opens a browser.
