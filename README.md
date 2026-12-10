@@ -20,7 +20,7 @@ requires:
 
 `reasonr mod download` downloads the module into the module cache and writes `reasonr.lock`; in a local checkout the module can be substituted with a directory (`replace`).
 
-A Keycloak user becomes an actor of the project through an ACL of a project bounded context (RFC §23.2): `actor Auth.User as Customer` — the caller `Auth.User` acts as a customer with the same identifier (example: `examples/taxi/src/contexts/Ordering/auth.acl.rr` of the compiler repository). The project keeps its own user data in its own actor, not in the module's model.
+A Keycloak user becomes an actor of the project through an ACL of a project bounded context (RFC §23.2): `actor Customer = Auth.User` — the caller `Auth.User` acts as a customer with the same identifier (example: `examples/taxi/src/contexts/Ordering/auth.acl.rr` of the compiler repository). The project keeps its own user data in its own actor, not in the module's model.
 
 ## Keycloak
 
