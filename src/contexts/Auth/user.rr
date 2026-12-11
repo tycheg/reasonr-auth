@@ -9,9 +9,9 @@ role authAdmin
 actor User
   id uuid
   name string?
-  @personal email string?
+  @sensitive email string?
   emailVerified bool
-  @personal phone string?
+  @sensitive phone string?
   locale string?
   joinedAt timestamp?
   invitedAt timestamp?
@@ -24,6 +24,7 @@ actor User
   ## After each sign-in, the profile from the identity provider's token:
   ## the first sign-in registers the user, a later one with another
   ## profile changes it
+  @mcp(hidden)
   command(self) SignedIn(profile Profile)
     if ![id]
       registered(profile: profile, at: now)
@@ -51,6 +52,7 @@ actor User
   ## Invite a person by email to an app: the identity provider makes the
   ## account and sends its email; the person signs in from the link
   @create
+  @mcp("Invites a person by email to an app: the identity provider creates their account and emails them a sign-in link. Ask for the email, the person's name and which app.")
   command(authAdmin) Invite(inviteEmail string, inviteName string?, appName string)
     invited(inviteEmail: inviteEmail, inviteName: inviteName, at: now)
     Identity.invite(userId: id, email: inviteEmail, name: inviteName, appName: appName)
@@ -60,6 +62,7 @@ actor User
     inviteRefused(reason: reason)
 
   ## The person cannot sign in until enabled; their sessions end
+  @mcp("Stops a person from signing in and ends their sessions. Ask for confirmation first; Enable undoes it.")
   command(authAdmin) Disable()
     if disabled
       return
@@ -67,6 +70,7 @@ actor User
     Identity.disable(userId: id)
 
   ## The person can sign in again
+  @mcp("Lets a disabled person sign in again.")
   command(authAdmin) Enable()
     if !disabled
       return
@@ -74,10 +78,12 @@ actor User
     Identity.enable(userId: id)
 
   ## Every session of the person ends: a lost phone, a changed role
+  @mcp("Ends every session of a person, after a lost phone or a changed role; they sign in again.")
   command(authAdmin) SignOutEverywhere()
     Identity.signOut(userId: id)
 
   ## The account goes and the person is forgotten
+  @mcp("Deletes a person's account and forgets their personal data; this cannot be undone. Ask for confirmation first.")
   command(authAdmin) Delete()
     Identity.remove(userId: id)
     forget(id)
@@ -92,6 +98,7 @@ actor User
   ## with sign-up: it goes at the identity provider, and the person is
   ## forgotten
   @title("Delete my account")
+  @mcp("Deletes the signed-in person's own account and forgets their data; this cannot be undone. Ask them to confirm.")
   command(self) Leave()
     if ![id]
       notSignedIn()
@@ -122,6 +129,7 @@ actor User
   error notSignedIn
 
   ## People's accounts, for an administrator
+  @mcp("People's accounts, searched by name or email, a page at a time.")
   query(authAdmin) People(search string?, pageReq PageRequest) page<PersonRow>
     return [User]
       .where(byWords.matches(search))
@@ -129,6 +137,7 @@ actor User
       .select(PersonRow(userId: id, name: name, phone: phone, disabled: disabled))
 
   ## A person's account, for an administrator
+  @mcp("One person's account, for an administrator.")
   query(authAdmin) Account(userId User.Id) AccountState
     let u = [userId]
     if u == none
@@ -143,6 +152,7 @@ actor User
     )
 
   ## My account
+  @mcp("The signed-in person's own account.")
   query(User) Me() Account
     let u = [me]
     if u == none
@@ -154,25 +164,25 @@ actor User
 ## email, email_verified, phone_number and locale
 value Profile
   name string?
-  @personal email string?
+  @sensitive email string?
   emailVerified bool
-  @personal phone string?
+  @sensitive phone string?
   locale string?
 
 value Account
   name string?
-  @personal email string?
-  @personal phone string?
+  @sensitive email string?
+  @sensitive phone string?
 
 value PersonRow
   userId User.Id
   name string?
-  @personal phone string?
+  @sensitive phone string?
   disabled bool
 
 value AccountState
   userId User.Id
   name string?
-  @personal phone string?
+  @sensitive phone string?
   disabled bool
   inviteProblem string
